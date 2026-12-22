@@ -1,0 +1,37 @@
+<label>字段内必含 field_contains</label>
+<div>可填 <code>items.name</code>、<code>$.items[*].name</code> 或 <code>待补项.缺项</code>。同一路径填多行时，须在同一个值中包含所有片段。</div>
+<div id="field-contains-rows"></div>
+<template id="field-contains-row">
+  <div style="display:flex;gap:6px;margin:4px 0">
+    <input aria-label="字段路径" placeholder="如 items.name" style="flex:1" required pattern=".*\S.*">
+    <input aria-label="必含原文" placeholder="必含原文，无需加引号" style="flex:2" required pattern=".*\S.*">
+    <button type="button" class="btn btn-sm btn-danger" aria-label="移除此条字段断言" onclick="this.parentNode.remove()">×</button>
+  </div>
+</template>
+<button type="button" class="btn btn-sm btn-gray" onclick="addFieldContains()">+ 添加字段内必含</button>
+<script>
+  function addFieldContains(path='', text=''){
+    if(Array.isArray(text) && text.length){
+      text.forEach(fragment=>addFieldContains(path,fragment));
+      return;
+    }
+    const row=document.getElementById('field-contains-row').content.cloneNode(true);
+    const [key, value]=row.querySelectorAll('input');
+    key.value=path;
+    value.value=typeof text==='string' ? text : '';
+    document.getElementById('field-contains-rows').appendChild(row);
+  }
+  function readFieldContains(original){
+    const groups=new Map();
+    for(const row of document.getElementById('field-contains-rows').children){
+      const [key, value]=row.querySelectorAll('input');
+      if(!key.reportValidity() || !value.reportValidity()) throw new Error('请填写字段路径和必含原文。');
+      const path=key.value.trim();
+      if(!groups.has(path)) groups.set(path,[]);
+      groups.get(path).push(value.value);
+    }
+    return Object.fromEntries(Array.from(groups, ([path,parts])=>[
+      path, parts.length===1 && !Array.isArray(original[path]) ? parts[0] : parts
+    ]));
+  }
+</script>

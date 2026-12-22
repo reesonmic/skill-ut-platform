@@ -1,0 +1,17 @@
+  async function requestStop(button, url, onUpdate, caseId) {
+    const message = caseId ? `停止用例 ${caseId}？其余用例仍按执行规则处理。`
+                           : '停止本次执行？已完成的结果会保留，后续用例将不再启动。';
+    if (!confirm(message + '已产生的外部操作无法撤回。')) return;
+    button.disabled = true;
+    button.textContent = '停止中…';
+    try {
+      const response = await fetch(url, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(caseId ? {case_id:caseId} : {all:true})
+      });
+      if (!response.ok) throw new Error((await response.json()).error);
+    } catch (error) {
+      alert(error.message || '停止请求失败，请刷新后重试');
+    }
+    await onUpdate();
+  }

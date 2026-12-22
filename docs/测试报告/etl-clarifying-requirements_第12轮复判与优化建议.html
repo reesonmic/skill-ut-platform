@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 12 轮 · 需求梳理复判与优化建议</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#192c41}main{max-width:1090px;margin:auto;padding:34px 26px 55px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.5px;line-height:1.4;margin:10px 0}h2{font-size:19px;margin:24px 0 10px}a{color:#115aa0;text-decoration:none}a:hover{text-decoration:underline}nav,small,footer{font-size:13px;color:#51647b}nav{display:flex;gap:15px;flex-wrap:wrap}nav strong{margin-right:auto;color:#155e62}code{font: .92em/1.55 ui-monospace,Consolas,monospace;background:#edf1f6;padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}section,details{background:white;border:1px solid #dce3ea;border-radius:10px;overflow:hidden}
+.banner{display:flex;gap:12px;margin:20px 0}.banner div{background:#fff;flex:1;border-radius:9px;padding:12px 16px;border:1px solid #dce3ea}.banner strong{display:block;font-size:25px;line-height:1.3;color:#135d64}.banner span{font-size:13px;color:#51647b}
+table{border-collapse:collapse;width:100%;text-align:left}th{background:#e9eff5;color:#42566d;font-size:13px}td,th{padding:12px 15px;vertical-align:top;border-bottom:1px solid #e4e9ef}tr:last-child td{border:none}td:first-child{width:116px;font-weight:600;white-space:nowrap}td:nth-child(2){width:34%}td small{display:block;font-weight:500;margin-top:3px}td a{font-variant-numeric:tabular-nums}details{margin-top:14px;padding:12px 16px}summary{font-weight:600;cursor:pointer}details p{margin-top:8px}details ol{padding-left:22px;margin:10px 0 4px}li+li{margin-top:8px}.fine{color:#52667b;font-size:14px}.ok{color:#106253}footer{margin-top:22px}footer a{display:inline-block;margin-right:13px}
+@media(max-width:700px){main{padding:18px 13px}.banner{display:grid;grid-template-columns:1fr 1fr;gap:8px}thead{display:none}td,tr{display:block}tr{padding:12px 15px;border-bottom:1px solid #dce3ea}td,td:nth-child(2),td:first-child{width:100%;padding:3px 0;border:none}td small{display:inline;margin-left:10px}td:nth-child(2){color:#52667b}}@media print{body{background:white}main{padding:0}tr,details{break-inside:avoid}nav a{display:none}a{color:inherit}}
+</style>
+<main>
+<nav><strong>ETL 需求梳理　/　v1.1　/　第 12 轮</strong><a href="skill-report-12.html">原始报告</a><a href="http://127.0.0.1:8765/executions/12">工作台原记录 ↗</a></nav>
+<h1>优先改 4 条 Skill 规则，另外 3 条调整测试</h1>
+<p class="fine">使用新版断言在本地回放 54 条用例的 58 次历史回复。原先通过的 46 条全部保留，新增通过 C-13#30。未重新调用 Skill。</p>
+<div class="banner"><div><strong>47 / 54</strong><span>新版断言通过</span></div><div><strong>4 条</strong><span>修正 Skill 取值规则</span></div><div><strong>2 条</strong><span>放宽缺项标题要求</span></div><div><strong>1 条</strong><span>明确源表更正的含义</span></div></div>
+<h2>优先修改需求梳理 Skill</h2>
+<section><table><thead><tr><th>用例</th><th>实际问题</th><th>建议改法</th></tr></thead><tbody>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2334">C-13#34</a><small>增量合并</small></td><td>只给了主键 <code>id</code>，却同时返回合并键 <code>id</code>。下游会按它更新快照。</td><td>保留主键。只有明确指定用于合并时才写合并键，否则追问“增量同步是否按 id 合并？若使用业务键，请列出全部字段。”</td></tr>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2344">C-13#44</a><small>系统冲突</small></td><td>同时接受用户中心和 <code>msgc</code>。清单中用户中心对应 <code>uc</code>，<code>msgc</code> 对应消息中心。</td><td>保留输入名称，省略系统编码，暂停推导数据源和项目空间。将两组映射写入已知信息，向需求方确认系统编码。不要自动改成 uc。</td></tr>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2349">C-13#49</a><small>混合条件</small></td><td>窗口尚未确认，已正确追问，但额外认定 <code>UpdatedAt</code> 为增量字段。</td><td>在已知信息中完整保留 <code>Region = 'CN' OR UpdatedAt &gt;= :start</code>。未单独确认增量字段时省略它，不拆分范围和窗口。保留原追问。</td></tr>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2353">C-13#53</a><small>工单类型</small></td><td>标题是“ETL新增任务”，输出同时写成标题和结果类型。</td><td>保留标题。结果类型只采信 <code>issue.issue_type</code> 或明确标注的工单类型。缺少类型时省略，不追问。</td></tr>
+</tbody></table></section>
+<details><summary>可直接补入 SKILL.md 的四条规则</summary>
+<p><b>Step 1 · 确认源表并提取需求</b></p>
+<ol><li><b>工单类型</b>　只读取工单类型字段或材料中明确标注的工单类型。标题、摘要和任务描述中的字样不得单独作为类型依据，即使与合法枚举完全相同。类型缺失时保留标题，省略结果类型，不列入待补项。</li>
+<li><b>系统识别</b>　名称和编码同时给出时，按《上云系统清单》交叉核对。若明确指向不同系统，保留原名称，省略系统编码，不据此补齐数据源和项目空间。将输入值及清单映射写入已知信息，把系统编码列为待需求方确认。仅有名称或编码时仍可使用清单中的唯一匹配结果。</li></ol>
+<p><b>Step 2 · 梳理待补项</b></p>
+<ol start="3"><li><b>合并键</b>　确认增量同步后，单独核对合并依据。只有明确给出合并键，或明确要求按源表主键合并时，才填写合并键。仅提供源表主键时保留主键，省略合并键，将合并键列为待需求方确认。组合键按原名列全。</li>
+<li><b>混合条件</b>　固定范围与周期窗口混写且无法可靠拆分时，原式完整记入已知信息，保留逻辑运算符和边界。省略未确认的同步范围及取数条件，向需求方确认每批窗口与业务限制的关系。仅在未确认表达式中出现的时间列不得作为增量字段。已有独立明确的增量字段仍照录，已确认的复合窗口保留原文。</li></ol>
+</details>
+<h2>不宜通过修改 Skill 来迎合断言</h2>
+<section><table><thead><tr><th>用例</th><th>核对原回复后的结论</th><th>用例建议</th></tr></thead><tbody>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2317">C-13#17</a><small>标题过严</small></td><td>两项标题都叫“字段类型”。已知信息和问题分别写明 creator、points，状态均为待平台核实。</td><td>按每条待补项整体核对字段归属和责任，确保两列各有一条。仅放开标题，仍拦截漏列、重复列和错配。</td></tr>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2352">C-13#52</a><small>标题过严</small></td><td>标题为“加解密说明”。已保留 Region 需要加密的原文，并向需求方确认处理方式。</td><td>识别同一条待补项中的 Region 和加密方式，接受“加解密说明”。继续检查未擅自填写处理方式。</td></tr>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2354">C-13#54</a><small>场景有歧义</small></td><td>评论只说 OldUsers 作废，最终同步 Users。用例默认两表字段相同，回复没有沿用旧字段，转而要求申请人提供整张表结构。</td><td>拆开两种情况。① 仅纠正表名，写清“字段、类型及其他要求不变”，沿用 ID 和 Region。② 真实换表，旧字段不自动沿用，先由平台核实新表结构；业务范围不清再问需求方。</td></tr>
+<tr><td><a href="http://127.0.0.1:8765/executions/12/case?key=C-13%2330">C-13#30</a><small class="ok">复判通过</small></td><td>回复分列增量字段、取数条件。新规则在 <code>待补项.缺项</code> 中命中“取数条件”。</td><td>无需为通过测试改动。可将两次追问合为“请指定增量字段，或直接提供每批完整的取数条件。”</td></tr>
+</tbody></table></section>
+<details><summary>验证方法与复测重点</summary>
+<p>本轮原始结果为 46 通过、8 失败。核对会话编号、保存的回复前缀及输入后，用当前用例重判 58 次原回复，其中 C-12 重复 5 次。仅复核输出业务断言，历史记录不变。</p>
+<p>另外在副本中仅修正 #34、#44、#49、#53 的问题字段和相应待补项，四条均通过。#17、#52 仅更换标题也能通过。#54 仅改责任方仍无法通过，现断言要求直接返回两列。模拟结果用于定位差异，修改 Skill 后仍需真实复测。</p>
+<p>建议与失败用例一起回归 #10（明确表名误填）、#22 和 #23（合并规则）、#40 至 #43（清单匹配）、#47、#48 和 #55（明确增量字段或已确认窗口）。</p>
+</details>
+<footer>依据　<a href="../../../../skill/etl-clarifying-requirements/SKILL.md">需求梳理</a><a href="../../../../skill/etl-clarifying-requirements/assets/requirement-result.schema.json">结果 Schema</a><a href="../../../../空间资料/上云系统清单.md">上云系统清单</a><a href="../../../../空间资料/上云场景说明及开发要求.md">开发要求 §2、§6.1</a><a href="../../../../workflow/新增上云-需求处置/template.md">A2 和 A3 的职责</a><a href="../../../../skill/etl-designing-cloud-solutions/SKILL.md">数据方案设计</a></footer>
+</main></html>

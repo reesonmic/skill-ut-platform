@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill 单元测试工作台操作手册</title>
+<style>
+  :root { --ink:#142e3d; --text:#354d5c; --teal:#006f63; --line:#dce6e8; }
+  * { box-sizing:border-box }
+  body { margin:0; background:#f5f8f9; color:var(--text); font:16px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; overflow-wrap:anywhere }
+  main { max-width:1140px; margin:32px auto 48px; padding:0 24px }
+  header { margin:0 0 24px }
+  h1,h2,p { margin:0 }
+  h1,h2,strong,b { color:var(--ink) }
+  h1 { display:flex; align-items:center; gap:14px; font-size:clamp(23px,3.6vw,32px); line-height:1.35; letter-spacing:-.4px }
+  h1 svg { width:42px; height:42px; flex:none }
+  header p { margin:8px 0 0 56px; color:#526977; font-size:15px }
+  article { padding:0 34px; background:white; border:1px solid var(--line); border-radius:18px; box-shadow:0 6px 22px #122f4406 }
+  section { display:grid; grid-template-columns:34px minmax(0,1fr); gap:16px; padding:21px 0 }
+  section+section { border-top:1px solid var(--line) }
+  .number { background:#def4ef; color:var(--teal); border-radius:10px; height:34px; text-align:center; font:700 17px/34px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums }
+  h2 { font-size:21px; line-height:34px; margin-bottom:7px }
+  p+p { margin-top:5px }
+  a { color:var(--teal); font-weight:650; text-decoration-thickness:1px; text-underline-offset:4px }
+  a:hover { color:#004c44 }
+  .box { display:flex; align-items:flex-start; gap:16px; border-radius:10px; background:#f0f8f6; padding:12px 14px; margin-top:10px }
+  .box+p { margin-top:12px }
+  .box p,.box pre { flex:1; min-width:0; color:#193e3c; font-size:15px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere }
+  .terminal { display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px 12px; background:#172f40; padding:12px 16px 16px }
+  .terminal span { color:#c7e4e6; font-size:13px; font-weight:600 }
+  .terminal pre { grid-column:1 / -1; color:#f0f8fb; font:13px/1.9 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; margin:0; user-select:all; word-break:break-all }
+  .path { white-space:normal; color:#163f56; font:14px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace; background:#edf3f6; border-radius:5px; padding:3px 5px; user-select:all }
+  button { border:1px solid #b2d9d1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none; background:#fff; color:var(--teal); border-radius:7px; min-height:30px; padding:4px 10px; font-family:inherit; font-size:13px; line-height:1.5; font-weight:600; white-space:nowrap }
+  button svg { width:15px; height:15px }
+  button:hover { border-color:var(--teal); background:#e0f3ee }
+  button:focus-visible,a:focus-visible { outline:3px solid #318de0; outline-offset:3px }
+  .terminal button { background:#28475b; border-color:#446377; color:#fff }
+  .terminal button:hover { background:#395e73 }
+  button.done { background:var(--teal); color:white; border-color:var(--teal) }
+  .note { color:#5e7180; font-size:14px }
+  .warning { color:#954514; font-weight:600 }
+  .defs { position:absolute; width:0; height:0; overflow:hidden }
+  @media(max-width:740px) {
+    main { margin:23px auto 36px; padding:0 12px }
+    header { margin:0 4px 17px }
+    h1 { font-size:clamp(19px,5.8vw,25px); gap:8px }
+    h1 svg { width:31px; height:31px }
+    header p { margin:8px 0 0; font-size:14px }
+    article { padding:0 16px; border-radius:14px }
+    section { display:block; position:relative; padding:20px 0 }
+    .number { position:absolute; width:29px; height:29px; font-size:15px; line-height:29px; border-radius:8px }
+    h2 { padding-left:39px; line-height:29px; font-size:19px; margin-bottom:10px }
+    .box:not(.terminal) { flex-direction:column; gap:9px }
+    .box:not(.terminal) button { align-self:flex-end }
+    .box { padding:12px }
+    .terminal pre { font-size:12px }
+    button { min-height:34px }
+    body { font-size:15px }
+  }
+  @media print {
+    @page { size:A4; margin:12mm 14mm }
+    body { font-size:9.5pt; background:white; color:black; line-height:1.4 }
+    main,article { padding:0; margin:0; border:0; box-shadow:none }
+    h1 { font-size:17pt }
+    header { margin:0 0 6px }
+    header p,button,.terminal span { display:none }
+    section { padding:5px 0; break-inside:avoid; gap:8px; grid-template-columns:26px 1fr }
+    h2,.number { font-size:12pt; line-height:24px; height:24px; margin:0 0 4px }
+    .box { display:block; border-left:2px solid #87b9b3; padding:4px 10px; margin-top:5px; background:white }
+    .box p,.box pre,.note { color:black; font-size:9pt; line-height:1.4 }
+    .terminal pre { font-size:8pt }
+    .box+p,p+p { margin-top:4px }
+    .path { font-size:9pt }
+  }
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="copy" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+    <rect x="7" y="7" width="10.5" height="10.5" rx="2"/>
+    <path d="M4 13H3.5A1.5 1.5 0 0 1 2 11.5v-8A1.5 1.5 0 0 1 3.5 2h8A1.5 1.5 0 0 1 13 3.5V4"/>
+  </symbol>
+</svg>
+<main>
+  <header>
+    <h1><svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <rect width="40" height="40" rx="11" fill="#006f63"/>
+      <path d="M11 11h18M11 17h10M11 23h5" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="m20 26 4 4 7-9" stroke="#9cf1d0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>Skill 单元测试工作台操作手册</h1>
+    <p>以「需求梳理」为例。提示词都发到同一个 Codex 对话里。</p>
+  </header>
+  <article>
+    <section>
+      <span class="number">1</span>
+      <div>
+        <h2>安装运行工作台</h2>
+        <p>打开终端，依次运行以下命令。已有项目可直接进入 <b>skills-test-tool</b> 目录。</p>
+        <div class="box terminal">
+          <span>终端</span>
+          <button type="button" data-copy="clone">复制命令</button>
+          <pre id="clone">git clone -b agent-assets http://gitlab-idc-cn.intranet.local/AmwayCN/dataplatform/data-collection/winnexo-etl-new.git
+cd winnexo-etl-new/winnexo-ai-work-kit/skills-test-tool</pre>
+        </div>
+        <p>用 Codex 打开 <b>skills-test-tool</b> 文件夹，发送下面的提示词。</p>
+        <div class="box">
+          <p id="start">你把这个任务按照文档给我运行起来</p>
+          <button type="button" data-copy="start">复制提示词</button>
+        </div>
+        <p>启动成功后，打开 <a href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8765/</a>。</p>
+      </div>
+    </section>
+    <section>
+      <span class="number">2</span>
+      <div>
+        <h2>环境配置</h2>
+        <div class="box">
+          <p id="cli">帮我检查一下 winnexo CLI 装好了吗？没装就帮我安装，然后告诉我 CLI 的完整路径。</p>
+          <button type="button" data-copy="cli">复制提示词</button>
+        </div>
+        <p>在 WinNexO 的「个人设置 → API 访问令牌」复制 Token，<b>只填在工作台里</b>。</p>
+        <p>打开 <a href="http://127.0.0.1:8765/config" target="_blank" rel="noopener noreferrer">环境配置</a>，填入 CLI 路径和 API Token，确认平台地址 → <b>保存并测试连接</b> → <a href="http://127.0.0.1:8765/doctor" target="_blank" rel="noopener noreferrer">环境自检</a> → <b>重新自检</b>。</p>
+      </div>
+    </section>
+    <section>
+      <span class="number">3</span>
+      <div>
+        <h2>导入技能包</h2>
+        <p>打开 <a href="http://127.0.0.1:8765/skills" target="_blank" rel="noopener noreferrer">技能管理</a>，在「本地 skill 包路径」填 <code class="path">skills/etl-clarifying-requirements</code>，或上传单个技能的 ZIP 包 → <b>导入并解析</b>。已导入就点 <b>管理</b>。</p>
+        <p class="note">如果导入后显示 0 条用例，把下面这句发给 Codex。</p>
+        <div class="box">
+          <p id="expand">请用当前服务把 contracts/etl-clarifying-requirements.yaml 里已评审的契约同步到刚导入的「需求梳理」技能，保存并重新展开用例，告诉我生成了几条。只更新草稿，不执行用例。</p>
+          <button type="button" data-copy="expand">复制提示词</button>
+        </div>
+      </div>
+    </section>
+    <section>
+      <span class="number">4</span>
+      <div>
+        <h2>用 Codex 生成测试用例</h2>
+        <div class="box">
+          <p id="generate">请用当前服务，根据 docs/测试用例数据/etl-clarifying-requirements_单表需求梳理.xlsx 生成「需求梳理」测试用例。
+按该技能的 SKILL.md 和 common_cases.yaml，覆盖 7 张表的正向场景，补充缺项、多表、冲突、增量窗口和字段加密场景。
+先检查已有用例，正确的别重复生成。错误的用新编号修正，列出新旧编号对照，我自己删旧版。
+按平台规范检查编号、输入、预期和断言，生成可直接导入的 JSON 文件，另存到 docs/测试用例数据/，告诉我文件名和条数。先不导入、不执行。</p>
+          <button type="button" data-copy="generate">复制提示词</button>
+        </div>
+        <p class="note">测试其他技能时，把提示词里的技能名、文件路径和场景换成对应内容。</p>
+      </div>
+    </section>
+    <section>
+      <span class="number">5</span>
+      <div>
+        <h2>导入测试用例</h2>
+        <p><a href="http://127.0.0.1:8765/skills" target="_blank" rel="noopener noreferrer">技能管理</a> → 需求梳理 → <b>管理</b> → 选择上一步生成的 <b>JSON 文件</b> → 来源选「人工录入」→ 点一次 <b>导入用例</b>。</p>
+        <p>核对新增条数，确认新版已导入后，再按编号对照表删除错误的旧用例。</p>
+      </div>
+    </section>
+    <section>
+      <span class="number">6</span>
+      <div>
+        <h2>执行用例</h2>
+        <p>打开 <a href="http://127.0.0.1:8765/run" target="_blank" rel="noopener noreferrer">执行测试</a>，选择「需求梳理」。<span class="warning">页面默认真实执行、全选用例。</span></p>
+        <p><strong>先试一条</strong>　选 dry-run → 取消全选 → 勾选一条正向用例 → <b>执行选中用例</b>，确认显示 PLAN。</p>
+        <p><strong>正式执行</strong>　回到「执行测试」→ 选择技能 → 真实执行 → 会话 → 取消全选 → 勾选本次要跑的用例 → <b>执行选中用例</b>。</p>
+      </div>
+    </section>
+    <section>
+      <span class="number">7</span>
+      <div>
+        <h2>查看并导出报告</h2>
+        <p>执行结束后，打开 <a href="http://127.0.0.1:8765/executions" target="_blank" rel="noopener noreferrer">执行记录</a> → 找到本次真实执行 → <b>查看</b> → 测试报告 → <b>新窗口打开完整报告</b>。</p>
+        <p class="note">把下面的示例链接换成刚打开的报告地址，再发给 Codex。</p>
+        <div class="box">
+          <p id="report">请把 http://127.0.0.1:8765/executions/4/report 导出为完整的 HTML 报告，保存到 docs/测试报告/，给我文件链接。
+按报告名称、技能名称、测试用例数、测试日期、测试人员、是否完成、CASE 错误数、CASE 通过数、运行时长、平均时长的顺序，整理成一行，用制表符分隔，方便我直接粘贴到 Excel。没有的数据留空。</p>
+          <button type="button" data-copy="report">复制提示词</button>
+        </div>
+      </div>
+    </section>
+  </article>
+</main>
+<script>
+  function selectText(element) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    const source = document.getElementById(button.dataset.copy);
+    const label = button.textContent;
+    const text = document.createElement('span');
+    text.textContent = label;
+    button.innerHTML = '<svg aria-hidden="true"><use href="#copy"/></svg>';
+    button.append(text);
+    button.setAttribute('aria-live', 'polite');
+    let timer;
+    button.addEventListener('click', async () => {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(source.textContent);
+        ok = true;
+      } catch {
+        selectText(source);
+        try { ok = document.execCommand('copy'); } catch {}
+        if (ok) window.getSelection().removeAllRanges();
+      }
+      text.textContent = ok ? '已复制' : '请手动复制';
+      button.classList.toggle('done', ok);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        text.textContent = label;
+        button.classList.remove('done');
+      }, 2200);
+    });
+  }
+</script>
+</body>
+</html>
