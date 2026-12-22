@@ -1,0 +1,71 @@
+<label>精确相等 equals（值按 JSON 解析，字符串可加双引号）</label>
+<div id="eq-rows"></div>
+<template id="eq-template">
+  <div class="eq-row" style="display:flex;gap:6px;margin:4px 0">
+    <input class="eq-path" aria-label="相等断言路径" placeholder="字段路径，如 order.id" style="flex:1" required pattern=".*\S.*">
+    <input class="eq-val" aria-label="期望值" placeholder='如 "abc"、29、["a","b"]' style="flex:2" required>
+    <button type="button" class="btn btn-sm btn-danger" aria-label="移除相等断言" onclick="this.parentNode.remove()">×</button>
+  </div>
+</template>
+<button type="button" class="btn btn-sm btn-gray" onclick="addEq()">+ 添加 equals</button>
+{% include "_field_contains.html" %}
+<div class="row">
+  <div class="col"><label for="exp-contains">整体必含 contains（每行一项）</label><textarea id="exp-contains" rows="2"></textarea></div>
+  <div class="col"><label for="exp-absent">整体禁含 absent（每行一项）</label><textarea id="exp-absent" rows="2"></textarea></div>
+</div>
+<details id="extra-rules" style="margin-top:10px">
+  <summary style="cursor:pointer">其他规则（JSON）</summary>
+  <textarea id="exp-extra" aria-label="其他断言规则" rows="5" placeholder='{"absent_keys":["debug"]}'></textarea>
+</details>
+<script>
+  const formKeys=['equals','field_contains','contains','absent'];
+  function addEq(path='',value=''){
+    const row=document.getElementById('eq-template').content.cloneNode(true);
+    row.querySelector('.eq-path').value=path;
+    row.querySelector('.eq-val').value=value;
+    document.getElementById('eq-rows').appendChild(row);
+  }
+  function initRules(rules){
+    Object.entries(rules.equals||{}).forEach(([p,v])=>addEq(p,JSON.stringify(v)));
+    Object.entries(rules.field_contains||{}).forEach(([p,v])=>addFieldContains(p,v));
+    for(const key of ['contains','absent']){
+      document.getElementById('exp-'+key).value=(rules[key]||[]).join('\n');
+    }
+    const extra=Object.fromEntries(Object.entries(rules).filter(([key])=>!formKeys.includes(key)));
+    if(Object.keys(extra).length){
+      document.getElementById('exp-extra').value=JSON.stringify(extra,null,2);
+      document.getElementById('extra-rules').open=true;
+    }
+  }
+  function readRules(original){
+    const editor=document.getElementById('exp-extra');
+    let rules;
+    try{
+      rules=JSON.parse(editor.value.trim()||'{}');
+      if(!rules || Array.isArray(rules) || typeof rules!=='object') throw new Error('请填写 JSON 对象。');
+      const duplicate=Object.keys(rules).find(key=>formKeys.includes(key));
+      if(duplicate) throw new Error('请在上方编辑 '+duplicate+'。');
+    }catch(error){
+      document.getElementById('extra-rules').open=true;
+      editor.focus();
+      throw new Error('其他规则填写有误。'+error.message);
+    }
+    const equals=Object.create(null);
+    for(const row of document.querySelectorAll('.eq-row')){
+      const path=row.querySelector('.eq-path').value.trim();
+      const value=row.querySelector('.eq-val').value.trim();
+      if(!path || !value) throw new Error('请填写相等断言的路径和期望值。');
+      if(path in equals) throw new Error('相等断言的路径重复。'+path);
+      try{equals[path]=JSON.parse(value);}catch{equals[path]=value;}
+    }
+    for(const [key,values] of [['equals',equals],['field_contains',readFieldContains(original.field_contains||{})]]){
+      if(Object.keys(values).length || (original[key] && !Object.keys(original[key]).length)) rules[key]=values;
+    }
+    for(const key of ['contains','absent']){
+      const text=document.getElementById('exp-'+key).value;
+      if(original[key] && text===original[key].join('\n')) rules[key]=original[key];
+      else if(text.trim()) rules[key]=text.split('\n').map(s=>s.trim()).filter(Boolean);
+    }
+    return rules;
+  }
+</script>

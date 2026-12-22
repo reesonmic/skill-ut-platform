@@ -26,7 +26,7 @@ SCHEMA_LINK_RE = re.compile(r"assets/[\w\-.]+\.schema\.json")
 BACKTICK_RE = re.compile(r"`([^`]+)`")
 
 
-def _read_skill_md(path):
+def _read_skill_md(path, *, include_assets=True):
     """path 为目录或 zip；返回 (skill_code, md_text, assets_dir_or_None, zip_assets)。"""
     if os.path.isdir(path):
         md = os.path.join(path, "SKILL.md")
@@ -38,7 +38,7 @@ def _read_skill_md(path):
         return os.path.basename(os.path.normpath(path)), text, assets if os.path.isdir(assets) else None, None
     if zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as z:
-            mds = [n for n in z.namelist() if n.endswith("SKILL.md")]
+            mds = [n for n in z.namelist() if os.path.basename(n) == "SKILL.md"]
             if not mds:
                 raise FileNotFoundError(f"{path} 内无 SKILL.md")
             md_name = sorted(mds, key=len)[0]
@@ -47,20 +47,54 @@ def _read_skill_md(path):
             code = os.path.basename(base) or os.path.splitext(os.path.basename(path))[0]
             assets_prefix = (base + "/assets/") if base else "assets/"
             zassets = {n[len(assets_prefix):]: z.read(n) for n in z.namelist()
-                       if n.startswith(assets_prefix) and not n.endswith("/")}
+                       if include_assets and n.startswith(assets_prefix) and not n.endswith("/")}
             return code, text, None, zassets
     raise ValueError(f"无法识别的 skill 路径: {path}")
 
 
 def _frontmatter(text):
-    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.S)
+    m = re.match(r"^\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", text, re.S)
     if not m:
         return {}, text
     try:
         fm = yaml.safe_load(m.group(1)) or {}
     except yaml.YAMLError:
         fm = {}
-    return fm, text[m.end():]
+    return fm if isinstance(fm, dict) else {}, text[m.end():]
+
+
+def _version(fm):
+    metadata = fm.get("metadata")
+    value = fm.get("version")
+    if value is None and isinstance(metadata, dict):
+        value = metadata.get("version")
+    if type(value) in (str, int, float):
+        return str(value).strip() or None
+    return None
+
+
+def skill_sources(code, package_path=None):
+    """版本和输出 Schema 共用的导入包、本地源码查找顺序。"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    paths = [package_path] if package_path else []
+    if code and os.path.basename(code) == code and code not in (".", ".."):
+        paths.extend(os.path.join(root, base, code)
+                     for base in ("skills", "../skills", "../../skill"))
+    return paths
+
+
+def resolve_version(code, package_path=None, fallback=None):
+    """优先读取导入包，其次查找本地技能源码。无源码时兼容旧契约。"""
+    for path in skill_sources(code, package_path):
+        if not os.path.exists(path):
+            continue
+        try:
+            _, text, _, _ = _read_skill_md(path, include_assets=False)
+        except (OSError, ValueError, zipfile.BadZipFile):
+            continue
+        fm, _ = _frontmatter(text)
+        return _version(fm) or "未记录"
+    return fallback or "未记录"
 
 
 def extract_sections(body):
@@ -305,6 +339,7 @@ def parse_skill(path):
     return {
         "skill_code": fm.get("name", code),
         "skill_name": fm.get("name", code),
+        "skill_version": _version(fm) or "未记录",
         "description": fm.get("description", ""),
         "sections_found": {k: v["title"] for k, v in sections.items()},
         "inputs": inputs,
@@ -335,7 +370,7 @@ def emit_draft(parsed, out_dir):
     draft = {
         "skill_code": code,
         "skill_name": parsed["skill_name"],
-        "skill_version": "TODO",
+        "skill_version": parsed["skill_version"],
         "contract_version": "0.1-draft",
         "class": "TODO",                    # 必须作者声明: R/G/W/C/O
         "side_effect": "TODO",              # 与 class 自洽: none/file_only/business_write/external_ingest
@@ -366,6 +401,7 @@ def emit_draft(parsed, out_dir):
         yaml.safe_dump(draft, f, allow_unicode=True, sort_keys=False)
 
     lines = [f"# 解析报告：{code}", "",
+             f"技能版本：{parsed['skill_version']}",
              f"来源：`{parsed['source_path']}`", "",
              "## 章节命中", ""]
     for slot, title in parsed["sections_found"].items():

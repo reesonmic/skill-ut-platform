@@ -4,7 +4,6 @@
 # 员工配置：阿郑-数据上云开发工程师（data-cloud-engineer），依据岗位配置文档，2026-12-16 绑定核实
 skill_code: etl-executing-dev-solutions
 skill_name: DEV 方案执行
-skill_version: skill.zip 2026-12-14
 contract_version: '1.0'
 class: W
 side_effect: business_write

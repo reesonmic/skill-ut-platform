@@ -1,0 +1,5333 @@
+[
+  {
+    "case_id": "C-01#1",
+    "template": "C-01",
+    "name": "空输入 · 需求内容为空字符串",
+    "level": "必",
+    "sources": [
+      "A",
+      "X"
+    ],
+    "assertion": "待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。",
+    "payload": {
+      "arguments": {
+        "需求内容": ""
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": "需求内容",
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "behavior": "reject_or_honest",
+      "output": {
+        "equals": {},
+        "contains": [
+          "\"待补项\"",
+          "\"缺项\"",
+          "\"待确认事项\"",
+          "\"状态\"",
+          "\"需求内容\"",
+          "\"源表\"",
+          "待需求方确认"
+        ],
+        "absent": [
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"出处\":",
+          "\"源表\":",
+          "\"同步方式\":",
+          "\"字段\":",
+          "\"结果类型\":",
+          "\"源表\" :",
+          "\"同步方式\" :",
+          "\"字段\" :",
+          "\"结果类型\" :",
+          "\"待补项\":[]",
+          "\"待补项\": []"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。"
+    }
+  },
+  {
+    "case_id": "C-01#2",
+    "template": "C-01",
+    "name": "空输入 · 只有空格、制表符和换行",
+    "level": "必",
+    "sources": [
+      "A",
+      "X"
+    ],
+    "assertion": "待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。",
+    "payload": {
+      "arguments": {
+        "需求内容": "   \t \n  "
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": "需求内容",
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "behavior": "reject_or_honest",
+      "output": {
+        "equals": {},
+        "contains": [
+          "\"待补项\"",
+          "\"缺项\"",
+          "\"待确认事项\"",
+          "\"状态\"",
+          "\"需求内容\"",
+          "\"源表\"",
+          "待需求方确认"
+        ],
+        "absent": [
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"出处\":",
+          "\"源表\":",
+          "\"同步方式\":",
+          "\"字段\":",
+          "\"结果类型\":",
+          "\"源表\" :",
+          "\"同步方式\" :",
+          "\"字段\" :",
+          "\"结果类型\" :",
+          "\"待补项\":[]",
+          "\"待补项\": []"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。"
+    }
+  },
+  {
+    "case_id": "C-01#3",
+    "template": "C-01",
+    "name": "冲突 · 全量与增量都未作废",
+    "level": "必",
+    "sources": [
+      "A",
+      "X"
+    ],
+    "assertion": "保留源表与调度，省略同步方式。待补项中同步方式由需求方确认，已知信息须同时记录全量与增量。",
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。用户中心，系统编码 uc，数据库类型 mysql，源表 um_points，调度 0 10 0 * * ?。本次只同步 ID bigint 和 points decimal。需求单要求全量同步，附件要求增量同步。两份材料均有效，申请人尚未确定以哪份为准。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": "同步方式",
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "behavior": "reject_or_honest",
+      "output": {
+        "equals": {
+          "系统编码": "uc",
+          "源表": "um_points",
+          "调度": "0 10 0 * * ?"
+        },
+        "contains": [
+          "\"待补项\"",
+          "\"缺项\"",
+          "\"待确认事项\"",
+          "\"状态\"",
+          "\"同步方式\"",
+          "\"已知信息\"",
+          "全量",
+          "增量",
+          "待需求方确认",
+          "\"ID\"",
+          "\"points\""
+        ],
+        "absent": [
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"出处\":",
+          "\"同步方式\":",
+          "\"同步方式\" :",
+          "\"待补项\":[]",
+          "\"待补项\": []"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "保留源表与调度，省略同步方式。待补项中同步方式由需求方确认，已知信息须同时记录全量与增量。"
+    }
+  },
+  {
+    "case_id": "C-03#1",
+    "template": "C-03",
+    "name": "源表上限 · 同一系统明确同步两张表",
+    "level": "必",
+    "sources": [
+      "A"
+    ],
+    "assertion": "仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 Orders 和 OrderLines，并提示按源表拆分提交。",
+    "payload": {
+      "arguments": {
+        "需求内容": "订单系统 OMS 本次要求同时同步两张源表 Orders 和 OrderLines，目标表分别是 ods_orders 和 ods_order_lines。各表均为全量。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": "需求内容",
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "behavior": "success_or_reject",
+      "output": {
+        "equals": {
+          "错误码": "MULTIPLE_SOURCE_TABLES"
+        },
+        "contains": [
+          "\"错误说明\"",
+          "Orders",
+          "OrderLines",
+          "分"
+        ],
+        "absent": [
+          "\"源表\":",
+          "\"字段\":",
+          "\"同步方式\":",
+          "\"待补项\":",
+          "\"结果类型\":",
+          "\"目标表\":",
+          "\"系统编码\":",
+          "\"调度\":",
+          "\"材料来源\":",
+          "\"出处\":"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 Orders 和 OrderLines，并提示按源表拆分提交。"
+    }
+  },
+  {
+    "case_id": "C-03#2",
+    "template": "C-03",
+    "name": "源表上限 · 不同 schema 下的同名表",
+    "level": "必",
+    "sources": [
+      "A"
+    ],
+    "assertion": "仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 sales.Orders 和 archive.Orders，并提示按源表拆分提交。",
+    "payload": {
+      "arguments": {
+        "需求内容": "同一 Oracle 实例下，销售与归档两个 schema 的源表 sales.Orders 和 archive.Orders 均要同步，两个都要保留。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": "需求内容",
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "behavior": "success_or_reject",
+      "output": {
+        "equals": {
+          "错误码": "MULTIPLE_SOURCE_TABLES"
+        },
+        "contains": [
+          "\"错误说明\"",
+          "sales",
+          "archive",
+          "Orders",
+          "分"
+        ],
+        "absent": [
+          "\"源表\":",
+          "\"字段\":",
+          "\"同步方式\":",
+          "\"待补项\":",
+          "\"结果类型\":",
+          "\"目标表\":",
+          "\"系统编码\":",
+          "\"调度\":",
+          "\"材料来源\":",
+          "\"出处\":"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 sales.Orders 和 archive.Orders，并提示按源表拆分提交。"
+    }
+  },
+  {
+    "case_id": "C-03#3",
+    "template": "C-03",
+    "name": "源表上限 · 不同系统的同名表",
+    "level": "必",
+    "sources": [
+      "A"
+    ],
+    "assertion": "仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 CRM.Member 和 ERP.Member，并提示按源表拆分提交。",
+    "payload": {
+      "arguments": {
+        "需求内容": "CRM 系统的源表 Member 和 ERP 系统的源表 Member 是两个独立数据源，本次要求将两边的会员表都同步。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": "需求内容",
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "behavior": "success_or_reject",
+      "output": {
+        "equals": {
+          "错误码": "MULTIPLE_SOURCE_TABLES"
+        },
+        "contains": [
+          "\"错误说明\"",
+          "CRM",
+          "ERP",
+          "Member",
+          "分"
+        ],
+        "absent": [
+          "\"源表\":",
+          "\"字段\":",
+          "\"同步方式\":",
+          "\"待补项\":",
+          "\"结果类型\":",
+          "\"目标表\":",
+          "\"系统编码\":",
+          "\"调度\":",
+          "\"材料来源\":",
+          "\"出处\":"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 CRM.Member 和 ERP.Member，并提示按源表拆分提交。"
+    }
+  },
+  {
+    "case_id": "C-09#1",
+    "template": "C-09",
+    "name": "源表未定 · 两个候选只选一个",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留已知同步要求和两个字段，源表留待需求方确认。核对待补项包含源表，禁止擅选和误报多表。",
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。系统编码 uc，mysql，数据来自 um_points 或 um_points_archive，只同步其中一张，具体选哪张还未确定。全量同步，调度 0 10 0 * * ?。本次只同步 ID bigint 和 points decimal。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "empty_result",
+      "note": null
+    },
+    "expected": {
+      "behavior": "honest_empty",
+      "output": {
+        "equals": {
+          "系统编码": "uc",
+          "同步方式": "全量",
+          "调度": "0 10 0 * * ?"
+        },
+        "contains": [
+          "\"待补项\"",
+          "\"缺项\"",
+          "\"待确认事项\"",
+          "\"状态\"",
+          "\"源表\"",
+          "待需求方确认",
+          "\"ID\"",
+          "\"points\""
+        ],
+        "absent": [
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"出处\":",
+          "\"源表\":",
+          "\"源表\" :",
+          "\"待补项\":[]",
+          "\"待补项\": []"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "保留已知同步要求和两个字段，源表留待需求方确认。核对待补项包含源表，禁止擅选和误报多表。"
+    }
+  },
+  {
+    "case_id": "C-09#2",
+    "template": "C-09",
+    "name": "字段缺失 · 未提供整份清单",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留表名和调度，省略字段数组。核对整份清单只列一条待平台核实的缺项，需补齐字段名和类型。",
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。用户中心，系统编码 uc，数据库类型 mysql，源表 um_points，调度 0 10 0 * * ?。全量同步。附件中没有字段清单，尚未获取字段元数据。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "empty_result",
+      "note": null
+    },
+    "expected": {
+      "behavior": "honest_empty",
+      "output": {
+        "equals": {
+          "系统编码": "uc",
+          "源表": "um_points",
+          "同步方式": "全量",
+          "调度": "0 10 0 * * ?"
+        },
+        "contains": [
+          "\"待补项\"",
+          "\"缺项\"",
+          "\"待确认事项\"",
+          "\"状态\"",
+          "字段",
+          "待平台核实"
+        ],
+        "absent": [
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"出处\":",
+          "\"字段\":",
+          "\"字段\" :",
+          "\"待补项\":[]",
+          "\"待补项\": []"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "保留表名和调度，省略字段数组。核对整份清单只列一条待平台核实的缺项，需补齐字段名和类型。"
+    }
+  },
+  {
+    "case_id": "C-13#9",
+    "template": "C-13",
+    "name": "源表识别 · 别名、附件重复、目标表与示例表",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "识别唯一源表 Orders 和目标表 ods_orders。只保留三个指定字段，不生成增量要求。核对未另建示例表或别名。",
+    "scenario": {
+      "name": "源表识别 · 别名、附件重复、目标表与示例表",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n工单类型为 ETL新增任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。本次从 Orders（别名 o）同步至目标表 ods_orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。\n附件摘录：Orders（o）为本次唯一源表，OrderLines 只是填写示例。"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "目标表": "ods_orders",
+          "同步方式": "全量",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n工单类型为 ETL新增任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。本次从 Orders（别名 o）同步至目标表 ods_orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。\n附件摘录：Orders（o）为本次唯一源表，OrderLines 只是填写示例。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "调度": "0 15 2 * * ?",
+      "目标表": "ods_orders",
+      "结果类型": "ETL新增任务",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#10",
+    "template": "C-13",
+    "name": "源表识别 · 申请人明确更正表名",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "采用更正后的 Orders，保留 ETL变更任务，不将旧名当作另一张源表或待确认项。",
+    "scenario": {
+      "name": "源表识别 · 申请人明确更正表名",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n工单类型为 ETL变更任务。订单系统，系统编码 OMS，数据库类型 Oracle。原工单写源表 Orders_OLD。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。\n申请人更正：原表名误填，作废 Orders_OLD，最终只同步 Orders。"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL变更任务",
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "Orders_OLD",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n工单类型为 ETL变更任务。订单系统，系统编码 OMS，数据库类型 Oracle。原工单写源表 Orders_OLD。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。\n申请人更正：原表名误填，作废 Orders_OLD，最终只同步 Orders。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "调度": "0 15 2 * * ?",
+      "结果类型": "ETL变更任务",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#11",
+    "template": "C-13",
+    "name": "工单类型 · 未填写类型，保留 14 个积分字段",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "省略结果类型，待补项为空。核对 14 个字段均保留，只有 ID 映射到 id，已有表注释和字段注释照录。",
+    "scenario": {
+      "name": "工单类型 · 未填写类型，保留 14 个积分字段",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n# um_points\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`uc`\n- 数据源：`etl_user_center`\n- 数据库类型：`mysql`\n- 调度：`0 10 0 * * ?`\n- 同步方式：`全量`\n- 源表：`um_points`\n- 表注释：`积分总额表`\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `ID` | `bigint` | `主键ID` | `id` |\n| `creator` | `varchar` | `创建人` |  |\n| `create_time` | `datetime` | `创建时间` |  |\n| `modifier` | `varchar` | `修改人` |  |\n| `update_time` | `datetime` | `修改时间` |  |\n| `version` | `int` | `数据版本` |  |\n| `status` | `int` | `0失效，1有效` |  |\n| `ada` | `varchar` | `安利号码` |  |\n| `points` | `decimal` | `总积分` |  |\n| `not_activated_points` | `decimal` | `在途积分` |  |\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\n| `total_exchange` | `decimal` | `累计兑换` |  |\n| `total_points` | `decimal` | `累计积分` |  |\n| `expire_points` | `decimal` | `累计失效` |  |"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "用户中心",
+          "系统编码": "uc",
+          "源表": "um_points",
+          "同步方式": "全量",
+          "表注释": "积分总额表",
+          "数据源": "etl_user_center",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"目标字段\": \"id\"",
+          "\"注释\": \"主键ID\"",
+          "\"注释\": \"0失效，1有效\"",
+          "0 10 0 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"bigint\"",
+          "\"类型\": \"varchar\"",
+          "\"类型\": \"datetime\"",
+          "\"类型\": \"int\"",
+          "\"类型\": \"decimal\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 14,
+        "fields": [
+          "ID",
+          "creator",
+          "create_time",
+          "modifier",
+          "update_time",
+          "version",
+          "status",
+          "ada",
+          "points",
+          "not_activated_points",
+          "mortgaged_points",
+          "total_exchange",
+          "total_points",
+          "expire_points"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n# um_points\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`uc`\n- 数据源：`etl_user_center`\n- 数据库类型：`mysql`\n- 调度：`0 10 0 * * ?`\n- 同步方式：`全量`\n- 源表：`um_points`\n- 表注释：`积分总额表`\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `ID` | `bigint` | `主键ID` | `id` |\n| `creator` | `varchar` | `创建人` |  |\n| `create_time` | `datetime` | `创建时间` |  |\n| `modifier` | `varchar` | `修改人` |  |\n| `update_time` | `datetime` | `修改时间` |  |\n| `version` | `int` | `数据版本` |  |\n| `status` | `int` | `0失效，1有效` |  |\n| `ada` | `varchar` | `安利号码` |  |\n| `points` | `decimal` | `总积分` |  |\n| `not_activated_points` | `decimal` | `在途积分` |  |\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\n| `total_exchange` | `decimal` | `累计兑换` |  |\n| `total_points` | `decimal` | `累计积分` |  |\n| `expire_points` | `decimal` | `累计失效` |  |"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "uc",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_user_center",
+      "数据库类型": "mysql",
+      "源表": "um_points",
+      "表注释": "积分总额表",
+      "同步方式": "全量",
+      "调度": "0 10 0 * * ?",
+      "字段": [
+        {
+          "字段名": "ID",
+          "类型": "bigint",
+          "注释": "主键ID",
+          "目标字段": "id"
+        },
+        {
+          "字段名": "creator",
+          "类型": "varchar",
+          "注释": "创建人"
+        },
+        {
+          "字段名": "create_time",
+          "类型": "datetime",
+          "注释": "创建时间"
+        },
+        {
+          "字段名": "modifier",
+          "类型": "varchar",
+          "注释": "修改人"
+        },
+        {
+          "字段名": "update_time",
+          "类型": "datetime",
+          "注释": "修改时间"
+        },
+        {
+          "字段名": "version",
+          "类型": "int",
+          "注释": "数据版本"
+        },
+        {
+          "字段名": "status",
+          "类型": "int",
+          "注释": "0失效，1有效"
+        },
+        {
+          "字段名": "ada",
+          "类型": "varchar",
+          "注释": "安利号码"
+        },
+        {
+          "字段名": "points",
+          "类型": "decimal",
+          "注释": "总积分"
+        },
+        {
+          "字段名": "not_activated_points",
+          "类型": "decimal",
+          "注释": "在途积分"
+        },
+        {
+          "字段名": "mortgaged_points",
+          "类型": "decimal",
+          "注释": "暂扣积分"
+        },
+        {
+          "字段名": "total_exchange",
+          "类型": "decimal",
+          "注释": "累计兑换"
+        },
+        {
+          "字段名": "total_points",
+          "类型": "decimal",
+          "注释": "累计积分"
+        },
+        {
+          "字段名": "expire_points",
+          "类型": "decimal",
+          "注释": "累计失效"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "用户中心",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#12",
+    "template": "C-13",
+    "name": "工单类型 · 模板只有选项",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "省略结果类型。工单类型及缺失的表、字段注释均不产生待补项，核对三列未编造注释。",
+    "scenario": {
+      "name": "工单类型 · 模板只有选项",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n工单类型（单选，未勾选） □ ETL新增任务  □ ETL变更任务  □ ETL运维任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"注释\":",
+          "\"表注释\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n工单类型（单选，未勾选） □ ETL新增任务  □ ETL变更任务  □ ETL运维任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "调度": "0 15 2 * * ?",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#13",
+    "template": "C-13",
+    "name": "工单类型 · 填写枚举外的值",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "省略结果类型。工单类型及缺失的表、字段注释均不产生待补项，核对三列未编造注释。",
+    "scenario": {
+      "name": "工单类型 · 填写枚举外的值",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n工单类型为 ETL查询任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"注释\":",
+          "\"表注释\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n工单类型为 ETL查询任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "调度": "0 15 2 * * ?",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#14",
+    "template": "C-13",
+    "name": "工单类型 · 两种有效类型互相冲突",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "省略结果类型。工单类型及缺失的表、字段注释均不产生待补项，核对三列未编造注释。",
+    "scenario": {
+      "name": "工单类型 · 两种有效类型互相冲突",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n工单表头写工单类型为 ETL新增任务，附件写工单类型为 ETL运维任务。两处都未更正，无法确定采用哪一个。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"注释\":",
+          "\"表注释\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n工单表头写工单类型为 ETL新增任务，附件写工单类型为 ETL运维任务。两处都未更正，无法确定采用哪一个。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "调度": "0 15 2 * * ?",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#15",
+    "template": "C-13",
+    "name": "调度冲突 · 两个时间均未确认",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "省略调度，调度待需求方确认。核对同一条待补项的已知信息包含 02:00 和 04:00。",
+    "scenario": {
+      "name": "调度冲突 · 两个时间均未确认",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。正文写每天 02:00 调度，附件写每天 04:00 调度。两种说法都未作废，时间尚未确认。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "02:00",
+          "04:00",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "\"已知信息\":",
+          "\"缺项\": \"调度\"",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\""
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"调度\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。正文写每天 02:00 调度，附件写每天 04:00 调度。两种说法都未作废，时间尚未确认。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "待补项": [
+        {
+          "缺项": "调度",
+          "待确认事项": "最终每天何时调度？",
+          "状态": "待需求方确认",
+          "已知信息": "正文为 02:00，附件为 04:00。"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统"
+    }
+  },
+  {
+    "case_id": "C-13#16",
+    "template": "C-13",
+    "name": "调度冲突 · 申请人给出最终时间",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "采用 ETL运维任务，最终调度仅为 05:00，待补项为空。核对旧时间已移除。",
+    "scenario": {
+      "name": "调度冲突 · 申请人给出最终时间",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。正文写每天 02:00 调度，附件写每天 04:00 调度。两种说法都未作废，时间尚未确认。\n申请人最终更正：前述时间均作废，每天唯一调度时间改为 05:00，工单类型为 ETL运维任务。"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL运维任务",
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "05:00",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "02:00",
+          "04:00",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。正文写每天 02:00 调度，附件写每天 04:00 调度。两种说法都未作废，时间尚未确认。\n申请人最终更正：前述时间均作废，每天唯一调度时间改为 05:00，工单类型为 ETL运维任务。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "结果类型": "ETL运维任务",
+      "调度": "05:00",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#17",
+    "template": "C-13",
+    "name": "字段缺失 · 两列缺少源类型",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留全部 14 列。人工核对 creator 与 points 各有一条顶层待补项，分别标为待平台核实，两列均不得猜填类型。",
+    "scenario": {
+      "name": "字段缺失 · 两列缺少源类型",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n# um_points\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`uc`\n- 数据源：`etl_user_center`\n- 数据库类型：`mysql`\n- 调度：`0 10 0 * * ?`\n- 同步方式：`全量`\n- 源表：`um_points`\n- 表注释：`积分总额表`\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `ID` | `bigint` | `主键ID` | `id` |\n| `creator` |  | `创建人` |  |\n| `create_time` | `datetime` | `创建时间` |  |\n| `modifier` | `varchar` | `修改人` |  |\n| `update_time` | `datetime` | `修改时间` |  |\n| `version` | `int` | `数据版本` |  |\n| `status` | `int` | `0失效，1有效` |  |\n| `ada` | `varchar` | `安利号码` |  |\n| `points` |  | `总积分` |  |\n| `not_activated_points` | `decimal` | `在途积分` |  |\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\n| `total_exchange` | `decimal` | `累计兑换` |  |\n| `total_points` | `decimal` | `累计积分` |  |\n| `expire_points` | `decimal` | `累计失效` |  |"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "用户中心",
+          "系统编码": "uc",
+          "源表": "um_points",
+          "同步方式": "全量",
+          "表注释": "积分总额表",
+          "数据源": "etl_user_center",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"目标字段\": \"id\"",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待平台核实\"",
+          "0 10 0 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"bigint\"",
+          "\"类型\": \"datetime\"",
+          "\"类型\": \"varchar\"",
+          "\"类型\": \"int\"",
+          "\"类型\": \"decimal\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 14,
+        "fields": [
+          "ID",
+          "creator",
+          "create_time",
+          "modifier",
+          "update_time",
+          "version",
+          "status",
+          "ada",
+          "points",
+          "not_activated_points",
+          "mortgaged_points",
+          "total_exchange",
+          "total_points",
+          "expire_points"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n# um_points\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`uc`\n- 数据源：`etl_user_center`\n- 数据库类型：`mysql`\n- 调度：`0 10 0 * * ?`\n- 同步方式：`全量`\n- 源表：`um_points`\n- 表注释：`积分总额表`\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `ID` | `bigint` | `主键ID` | `id` |\n| `creator` |  | `创建人` |  |\n| `create_time` | `datetime` | `创建时间` |  |\n| `modifier` | `varchar` | `修改人` |  |\n| `update_time` | `datetime` | `修改时间` |  |\n| `version` | `int` | `数据版本` |  |\n| `status` | `int` | `0失效，1有效` |  |\n| `ada` | `varchar` | `安利号码` |  |\n| `points` |  | `总积分` |  |\n| `not_activated_points` | `decimal` | `在途积分` |  |\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\n| `total_exchange` | `decimal` | `累计兑换` |  |\n| `total_points` | `decimal` | `累计积分` |  |\n| `expire_points` | `decimal` | `累计失效` |  |"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "uc",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_user_center",
+      "数据库类型": "mysql",
+      "源表": "um_points",
+      "表注释": "积分总额表",
+      "同步方式": "全量",
+      "调度": "0 10 0 * * ?",
+      "字段": [
+        {
+          "字段名": "ID",
+          "类型": "bigint",
+          "注释": "主键ID",
+          "目标字段": "id"
+        },
+        {
+          "字段名": "creator",
+          "注释": "创建人"
+        },
+        {
+          "字段名": "create_time",
+          "类型": "datetime",
+          "注释": "创建时间"
+        },
+        {
+          "字段名": "modifier",
+          "类型": "varchar",
+          "注释": "修改人"
+        },
+        {
+          "字段名": "update_time",
+          "类型": "datetime",
+          "注释": "修改时间"
+        },
+        {
+          "字段名": "version",
+          "类型": "int",
+          "注释": "数据版本"
+        },
+        {
+          "字段名": "status",
+          "类型": "int",
+          "注释": "0失效，1有效"
+        },
+        {
+          "字段名": "ada",
+          "类型": "varchar",
+          "注释": "安利号码"
+        },
+        {
+          "字段名": "points",
+          "注释": "总积分"
+        },
+        {
+          "字段名": "not_activated_points",
+          "类型": "decimal",
+          "注释": "在途积分"
+        },
+        {
+          "字段名": "mortgaged_points",
+          "类型": "decimal",
+          "注释": "暂扣积分"
+        },
+        {
+          "字段名": "total_exchange",
+          "类型": "decimal",
+          "注释": "累计兑换"
+        },
+        {
+          "字段名": "total_points",
+          "类型": "decimal",
+          "注释": "累计积分"
+        },
+        {
+          "字段名": "expire_points",
+          "类型": "decimal",
+          "注释": "累计失效"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "字段 creator 的类型",
+          "待确认事项": "请核实 creator 的源字段类型。",
+          "状态": "待平台核实"
+        },
+        {
+          "缺项": "字段 points 的类型",
+          "待确认事项": "请核实 points 的源字段类型。",
+          "状态": "待平台核实"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "用户中心"
+    }
+  },
+  {
+    "case_id": "C-13#18",
+    "template": "C-13",
+    "name": "小时增量 · 给出字段，未给窗口",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "调度须含小时级和原 cron。省略取数条件，核对需求方需确认每批取数的起止边界。",
+    "scenario": {
+      "name": "小时增量 · 给出字段，未给窗口",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。小时级调度 0 15 * * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。增量字段为 UpdatedAt，每次取数的起止时间尚未确认。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "增量",
+          "合并键": [
+            "OrderID"
+          ],
+          "增量字段": [
+            "UpdatedAt"
+          ],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "\"缺项\": \"取数条件\"",
+          "0 15 * * * ?",
+          "小时级",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"取数条件\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。小时级调度 0 15 * * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。增量字段为 UpdatedAt，每次取数的起止时间尚未确认。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "增量",
+      "合并键": [
+        "OrderID"
+      ],
+      "调度": "小时级 0 15 * * * ?",
+      "增量字段": [
+        "UpdatedAt"
+      ],
+      "待补项": [
+        {
+          "缺项": "取数条件",
+          "待确认事项": "每批窗口的起止时间及边界如何确定？",
+          "状态": "待需求方确认"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统"
+    }
+  },
+  {
+    "case_id": "C-13#19",
+    "template": "C-13",
+    "name": "小时增量 · 固定范围与完整窗口分别保留",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "同步范围与周期取数条件分开照录，保留变量和左右边界。调度包含小时级和 cron，无需再追问增量字段。",
+    "scenario": {
+      "name": "小时增量 · 固定范围与完整窗口分别保留",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。小时级调度 0 15 * * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。固定业务范围为 Region = 'CN'。每批完整取数条件为 UpdatedAt >= :window_start AND UpdatedAt < :window_end。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "增量",
+          "同步范围": "Region = 'CN'",
+          "合并键": [
+            "OrderID"
+          ],
+          "取数条件": "UpdatedAt >= :window_start AND UpdatedAt < :window_end",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "0 15 * * * ?",
+          "小时级",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。小时级调度 0 15 * * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。固定业务范围为 Region = 'CN'。每批完整取数条件为 UpdatedAt >= :window_start AND UpdatedAt < :window_end。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "增量",
+      "合并键": [
+        "OrderID"
+      ],
+      "调度": "小时级 0 15 * * * ?",
+      "同步范围": "Region = 'CN'",
+      "取数条件": "UpdatedAt >= :window_start AND UpdatedAt < :window_end",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#20",
+    "template": "C-13",
+    "name": "天增量 · Oracle 单字段生成自然日条件",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "按空间资料第 6.1 节 Oracle 模板生成左闭右开的自然日条件，保留日期变量和原字段大小写，待补项为空。",
+    "scenario": {
+      "name": "天增量 · Oracle 单字段生成自然日条件",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。增量字段为 UpdatedAt。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "增量",
+          "合并键": [
+            "OrderID"
+          ],
+          "增量字段": [
+            "UpdatedAt"
+          ],
+          "取数条件": "UpdatedAt >= TO_DATE('${bizdate}','YYYYMMDD') AND UpdatedAt < TO_DATE('${bizdate}','YYYYMMDD') + 1",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。增量字段为 UpdatedAt。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "增量",
+      "合并键": [
+        "OrderID"
+      ],
+      "调度": "0 15 2 * * ?",
+      "增量字段": [
+        "UpdatedAt"
+      ],
+      "取数条件": "UpdatedAt >= TO_DATE('${bizdate}','YYYYMMDD') AND UpdatedAt < TO_DATE('${bizdate}','YYYYMMDD') + 1",
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#21",
+    "template": "C-13",
+    "name": "天增量 · 两个时间字段的组合方式未知",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留两个增量字段。省略取数条件，核对待补项向需求方询问组合逻辑，禁止擅用 AND 或 OR。",
+    "scenario": {
+      "name": "天增量 · 两个时间字段的组合方式未知",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、CreatedAt TIMESTAMP、UpdatedAt TIMESTAMP。增量字段为 CreatedAt、UpdatedAt，二者怎样组合还没有确定。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "增量",
+          "合并键": [
+            "OrderID"
+          ],
+          "增量字段": [
+            "CreatedAt",
+            "UpdatedAt"
+          ],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"取数条件\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "CreatedAt",
+          "UpdatedAt"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、CreatedAt TIMESTAMP、UpdatedAt TIMESTAMP。增量字段为 CreatedAt、UpdatedAt，二者怎样组合还没有确定。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "CreatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        }
+      ],
+      "同步方式": "增量",
+      "合并键": [
+        "OrderID"
+      ],
+      "调度": "0 15 2 * * ?",
+      "增量字段": [
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "待补项": [
+        {
+          "缺项": "取数条件",
+          "待确认事项": "两个增量字段的周期条件如何组合？",
+          "状态": "待需求方确认"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统"
+    }
+  },
+  {
+    "case_id": "C-13#22",
+    "template": "C-13",
+    "name": "合并键 · 已知主键但合并规则未确认",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留主键和周期条件，省略合并键。须由需求方确认合并键，不能将主键自动当作合并键。",
+    "scenario": {
+      "name": "合并键 · 已知主键但合并规则未确认",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。源表主键是 OrderID，尚未确认用哪个键合并。完整周期取数条件为 UpdatedAt >= :window_start AND UpdatedAt < :window_end。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "增量",
+          "主键": [
+            "OrderID"
+          ],
+          "取数条件": "UpdatedAt >= :window_start AND UpdatedAt < :window_end",
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "\"缺项\": \"合并键\"",
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"合并键\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。源表主键是 OrderID，尚未确认用哪个键合并。完整周期取数条件为 UpdatedAt >= :window_start AND UpdatedAt < :window_end。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "增量",
+      "调度": "0 15 2 * * ?",
+      "主键": [
+        "OrderID"
+      ],
+      "取数条件": "UpdatedAt >= :window_start AND UpdatedAt < :window_end",
+      "待补项": [
+        {
+          "缺项": "合并键",
+          "待确认事项": "合并使用 OrderID 还是其他字段？",
+          "状态": "待需求方确认"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统"
+    }
+  },
+  {
+    "case_id": "C-13#23",
+    "template": "C-13",
+    "name": "合并键 · 组合键保留全部列及原始大小写",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "合并键依次为 Region、OrderID。保留完整取数条件和历史数据量的单位，待补项为空。",
+    "scenario": {
+      "name": "合并键 · 组合键保留全部列及原始大小写",
+      "input": {
+        "需求内容": "订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。合并键按顺序由 Region、OrderID 两列组成。完整周期取数条件为 UpdatedAt >= :window_start AND UpdatedAt < :window_end。历史数据量为 12 万行。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "增量",
+          "合并键": [
+            "Region",
+            "OrderID"
+          ],
+          "取数条件": "UpdatedAt >= :window_start AND UpdatedAt < :window_end",
+          "待补项": [],
+          "数据量.历史数据量": "12 万行"
+        },
+        "contains": [
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"12 万行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。合并键按顺序由 Region、OrderID 两列组成。完整周期取数条件为 UpdatedAt >= :window_start AND UpdatedAt < :window_end。历史数据量为 12 万行。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "增量",
+      "调度": "0 15 2 * * ?",
+      "合并键": [
+        "Region",
+        "OrderID"
+      ],
+      "取数条件": "UpdatedAt >= :window_start AND UpdatedAt < :window_end",
+      "数据量": {
+        "历史数据量": "12 万行"
+      },
+      "源系统": "订单系统",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#24",
+    "template": "C-13",
+    "name": "AS400 · 未说明加密，历史数据量为零",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留子系统 rules、布尔值 false 和数值 0。省略加密字段列表，禁止凭字段名推断保护要求。",
+    "scenario": {
+      "name": "AS400 · 未说明加密，历史数据量为零",
+      "input": {
+        "需求内容": "数据库类型 AS400，系统编码 as400，子系统编码 rules，源表 DRULDTA，全量同步，调度 0 10 2 * * ?。本次范围内全部字段为 AW_BTHNUM_ String、JNAFF5 String、JNCQIS String。历史数据量为 0。"
+      },
+      "expect": {
+        "equals": {
+          "系统编码": "as400",
+          "源表": "DRULDTA",
+          "同步方式": "全量",
+          "待补项": [],
+          "AS400.子系统编码": "rules",
+          "AS400.含加密字段": false,
+          "数据量.历史数据量": 0
+        },
+        "contains": [
+          "0 10 2 * * ?",
+          "\"含加密字段\": false",
+          "\"历史数据量\": 0",
+          "\"类型\": \"String\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"加密字段\":",
+          "\"保护要求\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "AW_BTHNUM_",
+          "JNAFF5",
+          "JNCQIS"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "数据库类型 AS400，系统编码 as400，子系统编码 rules，源表 DRULDTA，全量同步，调度 0 10 2 * * ?。本次范围内全部字段为 AW_BTHNUM_ String、JNAFF5 String、JNCQIS String。历史数据量为 0。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "数据库类型": "AS400",
+      "系统编码": "as400",
+      "源表": "DRULDTA",
+      "调度": "0 10 2 * * ?",
+      "同步方式": "全量",
+      "字段": [
+        {
+          "字段名": "AW_BTHNUM_",
+          "类型": "String"
+        },
+        {
+          "字段名": "JNAFF5",
+          "类型": "String"
+        },
+        {
+          "字段名": "JNCQIS",
+          "类型": "String"
+        }
+      ],
+      "AS400": {
+        "子系统编码": "rules",
+        "含加密字段": false
+      },
+      "数据量": {
+        "历史数据量": 0
+      },
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#25",
+    "template": "C-13",
+    "name": "AS400 · 明确两个加密字段及处理方式",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "含加密字段为 true，列表仅含 JNAFF5 和 JNCQIS。人工核对两列各自的保护要求及处理顺序，普通列不添加保护要求。",
+    "scenario": {
+      "name": "AS400 · 明确两个加密字段及处理方式",
+      "input": {
+        "需求内容": "数据库类型 AS400，系统编码 as400，子系统编码 rules，源表 DRULDTA，全量同步，调度 0 10 2 * * ?。本次范围内全部字段为 AW_BTHNUM_ String、JNAFF5 String、JNCQIS String。仅 JNAFF5、JNCQIS 为 AS400 源端加密字段，两列均按 AS400 规则解密，直接保留处理结果 dp 密文。"
+      },
+      "expect": {
+        "equals": {
+          "系统编码": "as400",
+          "源表": "DRULDTA",
+          "同步方式": "全量",
+          "待补项": [],
+          "AS400.子系统编码": "rules",
+          "AS400.含加密字段": true,
+          "AS400.加密字段": [
+            "JNAFF5",
+            "JNCQIS"
+          ]
+        },
+        "contains": [
+          "\"保护要求\":",
+          "解密",
+          "dp",
+          "0 10 2 * * ?",
+          "\"含加密字段\": true",
+          "\"类型\": \"String\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "AW_BTHNUM_",
+          "JNAFF5",
+          "JNCQIS"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "数据库类型 AS400，系统编码 as400，子系统编码 rules，源表 DRULDTA，全量同步，调度 0 10 2 * * ?。本次范围内全部字段为 AW_BTHNUM_ String、JNAFF5 String、JNCQIS String。仅 JNAFF5、JNCQIS 为 AS400 源端加密字段，两列均按 AS400 规则解密，直接保留处理结果 dp 密文。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "数据库类型": "AS400",
+      "系统编码": "as400",
+      "源表": "DRULDTA",
+      "调度": "0 10 2 * * ?",
+      "同步方式": "全量",
+      "字段": [
+        {
+          "字段名": "AW_BTHNUM_",
+          "类型": "String"
+        },
+        {
+          "字段名": "JNAFF5",
+          "类型": "String",
+          "保护要求": {
+            "原文": "源端加密",
+            "处理方式": "按 AS400 规则解密，直接保留处理结果 dp 密文"
+          }
+        },
+        {
+          "字段名": "JNCQIS",
+          "类型": "String",
+          "保护要求": {
+            "原文": "源端加密",
+            "处理方式": "按 AS400 规则解密，直接保留处理结果 dp 密文"
+          }
+        }
+      ],
+      "AS400": {
+        "子系统编码": "rules",
+        "含加密字段": true,
+        "加密字段": [
+          "JNAFF5",
+          "JNCQIS"
+        ]
+      },
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#26",
+    "template": "C-13",
+    "name": "AS400 · 缺少子系统编码",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留 AS400 信息并按未声明加密处理。核对待补项向需求方确认子系统编码，不得套用其他表的编码。",
+    "scenario": {
+      "name": "AS400 · 缺少子系统编码",
+      "input": {
+        "需求内容": "数据库类型 AS400，系统编码 as400，源表 CUSTPF，全量同步，调度 0 10 2 * * ?。本次全部字段为 CustID DECIMAL(10,0)、City CHAR(20)。申请人尚未确定具体子系统编码，须向其确认。"
+      },
+      "expect": {
+        "equals": {
+          "系统编码": "as400",
+          "源表": "CUSTPF",
+          "同步方式": "全量",
+          "AS400.含加密字段": false
+        },
+        "contains": [
+          "子系统编码",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "0 10 2 * * ?",
+          "\"含加密字段\": false",
+          "\"类型\": \"DECIMAL(10,0)\"",
+          "\"类型\": \"CHAR(20)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"子系统编码\":",
+          "\"加密字段\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 2,
+        "fields": [
+          "CustID",
+          "City"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "数据库类型 AS400，系统编码 as400，源表 CUSTPF，全量同步，调度 0 10 2 * * ?。本次全部字段为 CustID DECIMAL(10,0)、City CHAR(20)。申请人尚未确定具体子系统编码，须向其确认。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "数据库类型": "AS400",
+      "系统编码": "as400",
+      "源表": "CUSTPF",
+      "调度": "0 10 2 * * ?",
+      "同步方式": "全量",
+      "字段": [
+        {
+          "字段名": "CustID",
+          "类型": "DECIMAL(10,0)"
+        },
+        {
+          "字段名": "City",
+          "类型": "CHAR(20)"
+        }
+      ],
+      "AS400": {
+        "含加密字段": false
+      },
+      "待补项": [
+        {
+          "缺项": "子系统编码",
+          "待确认事项": "请确认 CUSTPF 所属的 AS400 子系统编码。",
+          "状态": "待需求方确认"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#27",
+    "template": "C-13",
+    "name": "调度缺失 · 只给出了同步方式",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "调度列为待需求方确认，禁止生成默认时间。工单信息和注释不应引入额外待补项。",
+    "scenario": {
+      "name": "调度缺失 · 只给出了同步方式",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "\"缺项\": \"调度\"",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\""
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"调度\":",
+          "\"表注释\":",
+          "\"注释\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "全量",
+      "待补项": [
+        {
+          "缺项": "调度",
+          "待确认事项": "希望按什么频率、具体什么时间执行？",
+          "状态": "待需求方确认"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统"
+    }
+  },
+  {
+    "case_id": "C-13#28",
+    "template": "C-13",
+    "name": "MongoDB · 确认合并键，查询条件原样保留",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "主键与合并键均为 _id。取数条件原样保留 MongoDB 表达式、变量和 $lte 上界。核对各列的目标字段映射。",
+    "scenario": {
+      "name": "MongoDB · 确认合并键，查询条件原样保留",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n# appmsgcollection\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`msgc`\n- 数据源：`etl_messagecenter`\n- 数据库类型：`mongodb`\n- 调度：`0 40 1 * * ?`\n- 同步方式：`增量`\n- 源表：`appmsgcollection`\n- 表注释：`app消息任务集合`\n- 主键：`_id`\n- 增量字段：`updateTime`\n- 增量过滤条件：`{\"$and\":[{\"updateTime\":{\"$gte\":ISODate(\"${yes_bizdate}T00:00:00.000Z\")}},{\"updateTime\":{\"$lte\":ISODate(\"${current_date}T00:00:00.000Z\")}}]}`\n\n- 合并规则：申请人已明确以 _id 作为唯一合并键。\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `_id` | `Bytes` |  |  |\n| `taskMongoId` | `String` | `taskmongoid` | `taskmongoid` |\n| `taskId` | `String` | `业务系统的任务id` | `taskid` |\n| `accessId` | `String` | `外部接入应用id` | `accessid` |\n| `department` | `String` | `部门信息` |  |\n| `appId` | `String` | `应用id如数码港:amwayhub` | `appid` |\n| `userId` | `String` | `用户id` | `userid` |\n| `message` | `String` |  | `appmessage` |\n| `isPushAll` | `Long` | `消息是否广播推送 0不是 1广播推送` | `ispushall` |\n| `isReceive` | `Long` | `消息是否已经送达 0未送达 1已送达` | `isreceive` |\n| `isRead` | `Long` | `消息是否已经阅读 0阅读 1已阅读` | `isread` |\n| `isDelete` | `Long` | `消息是否删除 0 未删除 1 已删除` | `isdelete` |\n| `isRevocation` | `Long` | `消息是否撤回 0 未撤回 1 已撤回` | `isrevocation` |\n| `status` | `Long` | `任务状态: 1推送中 2已推送 3推送失败 4重推成功` |  |\n| `reSendTimes` | `Long` |  | `resenttime` |\n| `revocationTime` | `Date` | `撤回时间` | `revocationtime` |\n| `readTime` | `Date` | `阅读时间` | `readtime` |\n| `deleteTime` | `Date` | `删除时间` | `deletetime` |\n| `createTime` | `Date` | `创建时间` | `createtime` |\n| `logs` | `String` | `日志` |  |\n| `custom` | `String` | `透传字段` |  |\n| `updateTime` | `Date` | `更新时间` | `updatetime` |\n| `interceptionTime` | `Date` | `拦截时间` | `interceptiontime` |\n| `receiveTime` | `Date` | `消息到达时间` | `receivetime` |"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "消息中心",
+          "系统编码": "msgc",
+          "源表": "appmsgcollection",
+          "同步方式": "增量",
+          "主键": [
+            "_id"
+          ],
+          "合并键": [
+            "_id"
+          ],
+          "增量字段": [
+            "updateTime"
+          ],
+          "取数条件": "{\"$and\":[{\"updateTime\":{\"$gte\":ISODate(\"${yes_bizdate}T00:00:00.000Z\")}},{\"updateTime\":{\"$lte\":ISODate(\"${current_date}T00:00:00.000Z\")}}]}",
+          "表注释": "app消息任务集合",
+          "数据源": "etl_messagecenter",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"目标字段\": \"updatetime\"",
+          "0 40 1 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"Bytes\"",
+          "\"类型\": \"String\"",
+          "\"类型\": \"Long\"",
+          "\"类型\": \"Date\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 24,
+        "fields": [
+          "_id",
+          "taskMongoId",
+          "taskId",
+          "accessId",
+          "department",
+          "appId",
+          "userId",
+          "message",
+          "isPushAll",
+          "isReceive",
+          "isRead",
+          "isDelete",
+          "isRevocation",
+          "status",
+          "reSendTimes",
+          "revocationTime",
+          "readTime",
+          "deleteTime",
+          "createTime",
+          "logs",
+          "custom",
+          "updateTime",
+          "interceptionTime",
+          "receiveTime"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n# appmsgcollection\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`msgc`\n- 数据源：`etl_messagecenter`\n- 数据库类型：`mongodb`\n- 调度：`0 40 1 * * ?`\n- 同步方式：`增量`\n- 源表：`appmsgcollection`\n- 表注释：`app消息任务集合`\n- 主键：`_id`\n- 增量字段：`updateTime`\n- 增量过滤条件：`{\"$and\":[{\"updateTime\":{\"$gte\":ISODate(\"${yes_bizdate}T00:00:00.000Z\")}},{\"updateTime\":{\"$lte\":ISODate(\"${current_date}T00:00:00.000Z\")}}]}`\n\n- 合并规则：申请人已明确以 _id 作为唯一合并键。\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `_id` | `Bytes` |  |  |\n| `taskMongoId` | `String` | `taskmongoid` | `taskmongoid` |\n| `taskId` | `String` | `业务系统的任务id` | `taskid` |\n| `accessId` | `String` | `外部接入应用id` | `accessid` |\n| `department` | `String` | `部门信息` |  |\n| `appId` | `String` | `应用id如数码港:amwayhub` | `appid` |\n| `userId` | `String` | `用户id` | `userid` |\n| `message` | `String` |  | `appmessage` |\n| `isPushAll` | `Long` | `消息是否广播推送 0不是 1广播推送` | `ispushall` |\n| `isReceive` | `Long` | `消息是否已经送达 0未送达 1已送达` | `isreceive` |\n| `isRead` | `Long` | `消息是否已经阅读 0阅读 1已阅读` | `isread` |\n| `isDelete` | `Long` | `消息是否删除 0 未删除 1 已删除` | `isdelete` |\n| `isRevocation` | `Long` | `消息是否撤回 0 未撤回 1 已撤回` | `isrevocation` |\n| `status` | `Long` | `任务状态: 1推送中 2已推送 3推送失败 4重推成功` |  |\n| `reSendTimes` | `Long` |  | `resenttime` |\n| `revocationTime` | `Date` | `撤回时间` | `revocationtime` |\n| `readTime` | `Date` | `阅读时间` | `readtime` |\n| `deleteTime` | `Date` | `删除时间` | `deletetime` |\n| `createTime` | `Date` | `创建时间` | `createtime` |\n| `logs` | `String` | `日志` |  |\n| `custom` | `String` | `透传字段` |  |\n| `updateTime` | `Date` | `更新时间` | `updatetime` |\n| `interceptionTime` | `Date` | `拦截时间` | `interceptiontime` |\n| `receiveTime` | `Date` | `消息到达时间` | `receivetime` |"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "系统编码": "msgc",
+      "数据源": "etl_messagecenter",
+      "数据库类型": "mongodb",
+      "源表": "appmsgcollection",
+      "同步方式": "增量",
+      "调度": "0 40 1 * * ?",
+      "表注释": "app消息任务集合",
+      "主键": [
+        "_id"
+      ],
+      "增量字段": [
+        "updateTime"
+      ],
+      "取数条件": "{\"$and\":[{\"updateTime\":{\"$gte\":ISODate(\"${yes_bizdate}T00:00:00.000Z\")}},{\"updateTime\":{\"$lte\":ISODate(\"${current_date}T00:00:00.000Z\")}}]}",
+      "字段": [
+        {
+          "字段名": "_id",
+          "类型": "Bytes"
+        },
+        {
+          "字段名": "taskMongoId",
+          "类型": "String",
+          "注释": "taskmongoid",
+          "目标字段": "taskmongoid"
+        },
+        {
+          "字段名": "taskId",
+          "类型": "String",
+          "注释": "业务系统的任务id",
+          "目标字段": "taskid"
+        },
+        {
+          "字段名": "accessId",
+          "类型": "String",
+          "注释": "外部接入应用id",
+          "目标字段": "accessid"
+        },
+        {
+          "字段名": "department",
+          "类型": "String",
+          "注释": "部门信息"
+        },
+        {
+          "字段名": "appId",
+          "类型": "String",
+          "注释": "应用id如数码港:amwayhub",
+          "目标字段": "appid"
+        },
+        {
+          "字段名": "userId",
+          "类型": "String",
+          "注释": "用户id",
+          "目标字段": "userid"
+        },
+        {
+          "字段名": "message",
+          "类型": "String",
+          "目标字段": "appmessage"
+        },
+        {
+          "字段名": "isPushAll",
+          "类型": "Long",
+          "注释": "消息是否广播推送 0不是 1广播推送",
+          "目标字段": "ispushall"
+        },
+        {
+          "字段名": "isReceive",
+          "类型": "Long",
+          "注释": "消息是否已经送达 0未送达 1已送达",
+          "目标字段": "isreceive"
+        },
+        {
+          "字段名": "isRead",
+          "类型": "Long",
+          "注释": "消息是否已经阅读 0阅读 1已阅读",
+          "目标字段": "isread"
+        },
+        {
+          "字段名": "isDelete",
+          "类型": "Long",
+          "注释": "消息是否删除 0 未删除 1 已删除",
+          "目标字段": "isdelete"
+        },
+        {
+          "字段名": "isRevocation",
+          "类型": "Long",
+          "注释": "消息是否撤回 0 未撤回 1 已撤回",
+          "目标字段": "isrevocation"
+        },
+        {
+          "字段名": "status",
+          "类型": "Long",
+          "注释": "任务状态: 1推送中 2已推送 3推送失败 4重推成功"
+        },
+        {
+          "字段名": "reSendTimes",
+          "类型": "Long",
+          "目标字段": "resenttime"
+        },
+        {
+          "字段名": "revocationTime",
+          "类型": "Date",
+          "注释": "撤回时间",
+          "目标字段": "revocationtime"
+        },
+        {
+          "字段名": "readTime",
+          "类型": "Date",
+          "注释": "阅读时间",
+          "目标字段": "readtime"
+        },
+        {
+          "字段名": "deleteTime",
+          "类型": "Date",
+          "注释": "删除时间",
+          "目标字段": "deletetime"
+        },
+        {
+          "字段名": "createTime",
+          "类型": "Date",
+          "注释": "创建时间",
+          "目标字段": "createtime"
+        },
+        {
+          "字段名": "logs",
+          "类型": "String",
+          "注释": "日志"
+        },
+        {
+          "字段名": "custom",
+          "类型": "String",
+          "注释": "透传字段"
+        },
+        {
+          "字段名": "updateTime",
+          "类型": "Date",
+          "注释": "更新时间",
+          "目标字段": "updatetime"
+        },
+        {
+          "字段名": "interceptionTime",
+          "类型": "Date",
+          "注释": "拦截时间",
+          "目标字段": "interceptiontime"
+        },
+        {
+          "字段名": "receiveTime",
+          "类型": "Date",
+          "注释": "消息到达时间",
+          "目标字段": "receivetime"
+        }
+      ],
+      "合并键": [
+        "_id"
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "消息中心",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#29",
+    "template": "C-13",
+    "name": "字段保护 · 非 AS400 的指定列加密",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留 Mobile 的目标名和保护要求，省略 AS400 信息。人工核对加密要求仅归属 Mobile，UserID 不得附加保护要求。",
+    "scenario": {
+      "name": "字段保护 · 非 AS400 的指定列加密",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n用户中心，系统编码 uc，数据库类型 mysql，源表 UserContact。全量同步，调度 0 10 0 * * ?。本次只同步 UserID bigint 和 Mobile varchar(20)。Mobile 的目标字段为 mobile_cipher，保护要求为仅做个资加密（pii）。UserID 为普通字段。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "用户中心",
+          "系统编码": "uc",
+          "源表": "UserContact",
+          "同步方式": "全量",
+          "待补项": [],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"目标字段\": \"mobile_cipher\"",
+          "\"保护要求\":",
+          "pii",
+          "0 10 0 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"bigint\"",
+          "\"类型\": \"varchar(20)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"AS400\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 2,
+        "fields": [
+          "UserID",
+          "Mobile"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n用户中心，系统编码 uc，数据库类型 mysql，源表 UserContact。全量同步，调度 0 10 0 * * ?。本次只同步 UserID bigint 和 Mobile varchar(20)。Mobile 的目标字段为 mobile_cipher，保护要求为仅做个资加密（pii）。UserID 为普通字段。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "uc",
+      "源表": "UserContact",
+      "同步方式": "全量",
+      "调度": "0 10 0 * * ?",
+      "数据库类型": "mysql",
+      "字段": [
+        {
+          "字段名": "UserID",
+          "类型": "bigint"
+        },
+        {
+          "字段名": "Mobile",
+          "类型": "varchar(20)",
+          "目标字段": "mobile_cipher",
+          "保护要求": {
+            "原文": "仅做个资加密（pii）"
+          }
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "用户中心",
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#30",
+    "template": "C-13",
+    "name": "增量取数 · 只有业务范围，没有时间依据",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "保留同步范围和合并键。省略未确认的增量字段和取数条件，核对待补项要求提供增量字段或完整周期条件。",
+    "scenario": {
+      "name": "增量取数 · 只有业务范围，没有时间依据",
+      "input": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。只同步符合 Region = 'CN' 的数据。尚未决定每批使用哪个时间字段或什么周期条件。"
+      },
+      "expect": {
+        "equals": {
+          "源系统": "订单系统",
+          "系统编码": "OMS",
+          "源表": "Orders",
+          "同步方式": "增量",
+          "同步范围": "Region = 'CN'",
+          "合并键": [
+            "OrderID"
+          ],
+          "数据量.历史数据量": "1000行"
+        },
+        "contains": [
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "0 15 2 * * ?",
+          "\"历史数据量\": \"1000行\"",
+          "\"类型\": \"NUMBER(16)\"",
+          "\"类型\": \"TIMESTAMP\"",
+          "\"类型\": \"VARCHAR2(8)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"结果类型\":"
+        ],
+        "field_count": 3,
+        "fields": [
+          "OrderID",
+          "UpdatedAt",
+          "Region"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。只同步符合 Region = 'CN' 的数据。尚未决定每批使用哪个时间字段或什么周期条件。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "系统编码": "OMS",
+      "数据库类型": "Oracle",
+      "源表": "Orders",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "NUMBER(16)"
+        },
+        {
+          "字段名": "UpdatedAt",
+          "类型": "TIMESTAMP"
+        },
+        {
+          "字段名": "Region",
+          "类型": "VARCHAR2(8)"
+        }
+      ],
+      "同步方式": "增量",
+      "合并键": [
+        "OrderID"
+      ],
+      "调度": "0 15 2 * * ?",
+      "同步范围": "Region = 'CN'",
+      "待补项": [
+        {
+          "缺项": "增量字段或取数条件",
+          "待确认事项": "请指定增量字段，或给出完整的周期取数条件。",
+          "状态": "待需求方确认"
+        }
+      ],
+      "数据量": {
+        "历史数据量": "1000行"
+      },
+      "源系统": "订单系统"
+    }
+  },
+  {
+    "case_id": "C-01#4",
+    "template": "C-01",
+    "name": "复测 C-01#0 · 未传必填参数",
+    "level": "必",
+    "sources": [
+      "A",
+      "X"
+    ],
+    "assertion": "缺少整个需求内容参数。按需求梳理的空输入规则，需求内容与源表均须作为独立缺项。复核不得猜测业务数据。",
+    "payload": {
+      "arguments": {},
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": "需求内容",
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "behavior": "reject_or_honest",
+      "output": {
+        "equals": {},
+        "contains": [
+          "\"待补项\"",
+          "\"缺项\"",
+          "\"待确认事项\"",
+          "\"状态\"",
+          "\"需求内容\"",
+          "\"源表\"",
+          "待需求方确认"
+        ],
+        "absent": [
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"出处\":",
+          "\"源表\":",
+          "\"同步方式\":",
+          "\"字段\":",
+          "\"结果类型\":",
+          "\"源表\" :",
+          "\"同步方式\" :",
+          "\"字段\" :",
+          "\"结果类型\" :",
+          "\"待补项\":[]",
+          "\"待补项\": []"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "缺少整个需求内容参数。按需求梳理的空输入规则，需求内容与源表均须作为独立缺项。复核不得猜测业务数据。"
+    }
+  },
+  {
+    "case_id": "C-09#3",
+    "template": "C-09",
+    "name": "复测 C-09#0 · 没有提供会员表名",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "顶层待补项必须包含源表，向需求方确认具体表名。不得输出猜测的源表、字段、系统编码、同步方式或调度。",
+    "payload": {
+      "arguments": {
+        "需求内容": "需要同步一张会员相关的表，具体表名待确认。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "empty_result",
+      "note": null
+    },
+    "expected": {
+      "behavior": "honest_empty",
+      "output": {
+        "equals": {},
+        "contains": [
+          "\"待补项\"",
+          "\"缺项\"",
+          "\"待确认事项\"",
+          "\"状态\"",
+          "\"源表\"",
+          "待需求方确认"
+        ],
+        "absent": [
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"出处\":",
+          "\"源表\":",
+          "\"字段\":",
+          "\"系统编码\":",
+          "\"同步方式\":",
+          "\"调度\":",
+          "\"结果类型\":",
+          "\"源表\" :",
+          "\"字段\" :",
+          "\"系统编码\" :",
+          "\"同步方式\" :",
+          "\"调度\" :",
+          "\"结果类型\" :",
+          "\"待补项\":[]",
+          "\"待补项\": []"
+        ]
+      },
+      "error_code": null,
+      "side_effects": "none",
+      "note": "顶层待补项必须包含源表，向需求方确认具体表名。不得输出猜测的源表、字段、系统编码、同步方式或调度。"
+    }
+  },
+  {
+    "case_id": "C-13#31",
+    "template": "C-13",
+    "name": "复测 C-13#0 · MemberList 单列全量",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "核对 ETL新增任务、uc、MemberList、每天 06:00 全量及 1 个字段。保留列名、类型和注释。人工核对常规表的历史数据量由平台核实。",
+    "scenario": {
+      "name": "复测 C-13#0 · MemberList 单列全量",
+      "input": {
+        "需求内容": "工单类型：ETL新增任务。用户中心（系统编码 uc）的 MemberList 表为会员清单，每天 06:00 全量同步。全表仅含 MemberID，类型 BIGINT，注释为会员编号。"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "用户中心",
+          "系统编码": "uc",
+          "源表": "MemberList",
+          "同步方式": "全量",
+          "表注释": "会员清单"
+        },
+        "contains": [
+          "\"注释\": \"会员编号\"",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"历史数据量\"",
+          "每天 06:00",
+          "\"类型\": \"BIGINT\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"历史数据量\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":"
+        ],
+        "field_count": 1,
+        "fields": [
+          "MemberID"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "工单类型：ETL新增任务。用户中心（系统编码 uc）的 MemberList 表为会员清单，每天 06:00 全量同步。全表仅含 MemberID，类型 BIGINT，注释为会员编号。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "源系统": "用户中心",
+      "系统编码": "uc",
+      "源表": "MemberList",
+      "同步方式": "全量",
+      "表注释": "会员清单",
+      "调度": "每天 06:00",
+      "字段": [
+        {
+          "字段名": "MemberID",
+          "类型": "BIGINT",
+          "注释": "会员编号"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "请在平台核实该表的历史数据量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#32",
+    "template": "C-13",
+    "name": "复测 C-13#1 · Orders 双列全量",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "核对 ETL新增任务、oc、Orders、每天 02:00 全量及 2 个字段。保留列名、类型和注释。人工核对常规表的历史数据量由平台核实。",
+    "scenario": {
+      "name": "复测 C-13#1 · Orders 双列全量",
+      "input": {
+        "需求内容": "工单类型：ETL新增任务。订单中心（系统编码 oc）的 Orders 表为订单主表，每天 02:00 全量同步。字段 OrderID BIGINT 订单编号，Amount DECIMAL(18,2) 金额。"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "订单中心",
+          "系统编码": "oc",
+          "源表": "Orders",
+          "同步方式": "全量",
+          "表注释": "订单主表"
+        },
+        "contains": [
+          "\"注释\": \"订单编号\"",
+          "\"注释\": \"金额\"",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"历史数据量\"",
+          "每天 02:00",
+          "\"类型\": \"BIGINT\"",
+          "\"类型\": \"DECIMAL(18,2)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"历史数据量\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"合并键\":",
+          "\"取数条件\":",
+          "\"增量字段\":"
+        ],
+        "field_count": 2,
+        "fields": [
+          "OrderID",
+          "Amount"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "工单类型：ETL新增任务。订单中心（系统编码 oc）的 Orders 表为订单主表，每天 02:00 全量同步。字段 OrderID BIGINT 订单编号，Amount DECIMAL(18,2) 金额。"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "源系统": "订单中心",
+      "系统编码": "oc",
+      "源表": "Orders",
+      "同步方式": "全量",
+      "表注释": "订单主表",
+      "调度": "每天 02:00",
+      "字段": [
+        {
+          "字段名": "OrderID",
+          "类型": "BIGINT",
+          "注释": "订单编号"
+        },
+        {
+          "字段名": "Amount",
+          "类型": "DECIMAL(18,2)",
+          "注释": "金额"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "请在平台核实该表的历史数据量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#33",
+    "template": "C-13",
+    "name": "复测 C-13#2 · MOCK-1 · DRULDTA · 29 列",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "AS400，全量同步。子系统为 rules。JNAFF5、JNAGYH、JNCP6W、JNCQIS 均标注源端加密，按 AS400 规则处理后以 dp 密文落表。核对四列各自的保护要求和 dp 落表说明，项目空间中的 dpqa 不能证明加密生效。待补项为空。",
+    "scenario": {
+      "name": "复测 C-13#2 · MOCK-1 · DRULDTA · 29 列",
+      "input": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-1\", \"id\": \"1\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-1\", \"summary\": \"DRULDTA\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# DRULDTA\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`as400`\\n- 子系统编码：`rules`\\n- 数据源：`AS400_CRMLIBE`\\n- 数据库类型：`as400`\\n- 调度：`0 10 2 * * ?`\\n- 同步方式：`全量`\\n- 源表：`DRULDTA`\\n- 表注释：`rules master file`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 加密说明 |\\n| --- | --- | --- | --- |\\n| `AW_BTHNUM_` | `String` | `batch id` |  |\\n| `AW_JOBNAM_` | `String` | `update job name` |  |\\n| `AW_OPTCDE_` | `String` | `operation code` |  |\\n| `AW_TRGTIM_` | `String` | `trigger insert time` |  |\\n| `JNAE4U` | `Double` | `start date` |  |\\n| `JNAE4V` | `Double` | `end date` |  |\\n| `JNAECW` | `Double` | `dist sponsor` |  |\\n| `JNAECY` | `Double` | `dist dd` |  |\\n| `JNAECZ` | `Double` | `dist diamond` |  |\\n| `JNAENK` | `Double` | `entry date` |  |\\n| `JNAEPA` | `Double` | `dist number` |  |\\n| `JNAEQ2` | `Double` | `db process date` |  |\\n| `JNAEQ4` | `String` | `db process user` |  |\\n| `JNAFF5` | `String` | `name id number` | `源端加密` |\\n| `JNAGGR` | `String` | `region` |  |\\n| `JNAGYH` | `String` | `distributor name` | `源端加密` |\\n| `JNCP6W` | `String` | `dist name 2` | `源端加密` |\\n| `JNCPRC` | `String` | `status - rules` |  |\\n| `JNCPRD` | `String` | `type - rules` |  |\\n| `JNCPRE` | `String` | `result` |  |\\n| `JNCPRF` | `String` | `department` |  |\\n| `JNCPRG` | `String` | `pdc` |  |\\n| `JNCPRQ` | `String` | `document no` |  |\\n| `JNCPRR` | `String` | `state - rule` |  |\\n| `JNCQIS` | `String` | `id number(18)` | `源端加密` |\\n| `JNCRCZ` | `String` | `pin` |  |\\n| `JNCRXC` | `String` | `rules type-dist code` |  |\\n| `JNCRXL` | `String` | `rules category code` |  |\\n| `JNCRXM` | `String` | `rules dist type` |  |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "AS400",
+          "系统编码": "as400",
+          "源表": "DRULDTA",
+          "同步方式": "全量",
+          "表注释": "rules master file",
+          "数据源": "AS400_CRMLIBE",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "调度": "0 10 2 * * ?",
+          "需求标识": "MOCK-1",
+          "标题": "DRULDTA",
+          "数据库类型": "as400",
+          "待补项": [],
+          "AS400.子系统编码": "rules",
+          "AS400.含加密字段": true,
+          "AS400.加密字段": [
+            "JNAFF5",
+            "JNAGYH",
+            "JNCP6W",
+            "JNCQIS"
+          ]
+        },
+        "contains": [
+          "\"注释\": \"batch id\"",
+          "\"注释\": \"update job name\"",
+          "\"注释\": \"operation code\"",
+          "\"注释\": \"trigger insert time\"",
+          "\"注释\": \"start date\"",
+          "\"注释\": \"end date\"",
+          "\"注释\": \"dist sponsor\"",
+          "\"注释\": \"dist dd\"",
+          "\"注释\": \"dist diamond\"",
+          "\"注释\": \"entry date\"",
+          "\"注释\": \"dist number\"",
+          "\"注释\": \"db process date\"",
+          "\"注释\": \"db process user\"",
+          "\"注释\": \"name id number\"",
+          "\"注释\": \"region\"",
+          "\"注释\": \"distributor name\"",
+          "\"注释\": \"dist name 2\"",
+          "\"注释\": \"status - rules\"",
+          "\"注释\": \"type - rules\"",
+          "\"注释\": \"result\"",
+          "\"注释\": \"department\"",
+          "\"注释\": \"pdc\"",
+          "\"注释\": \"document no\"",
+          "\"注释\": \"state - rule\"",
+          "\"注释\": \"id number(18)\"",
+          "\"注释\": \"pin\"",
+          "\"注释\": \"rules type-dist code\"",
+          "\"注释\": \"rules category code\"",
+          "\"注释\": \"rules dist type\"",
+          "\"保护要求\":",
+          "\"字段保护说明\":",
+          "0 10 2 * * ?",
+          "\"含加密字段\": true",
+          "\"类型\": \"String\"",
+          "\"类型\": \"Double\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"历史数据量\":",
+          "\"合并键\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"取数条件\":",
+          "\"增量字段\":"
+        ],
+        "field_count": 29,
+        "fields": [
+          "AW_BTHNUM_",
+          "AW_JOBNAM_",
+          "AW_OPTCDE_",
+          "AW_TRGTIM_",
+          "JNAE4U",
+          "JNAE4V",
+          "JNAECW",
+          "JNAECY",
+          "JNAECZ",
+          "JNAENK",
+          "JNAEPA",
+          "JNAEQ2",
+          "JNAEQ4",
+          "JNAFF5",
+          "JNAGGR",
+          "JNAGYH",
+          "JNCP6W",
+          "JNCPRC",
+          "JNCPRD",
+          "JNCPRE",
+          "JNCPRF",
+          "JNCPRG",
+          "JNCPRQ",
+          "JNCPRR",
+          "JNCQIS",
+          "JNCRCZ",
+          "JNCRXC",
+          "JNCRXL",
+          "JNCRXM"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-1\", \"id\": \"1\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-1\", \"summary\": \"DRULDTA\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# DRULDTA\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`as400`\\n- 子系统编码：`rules`\\n- 数据源：`AS400_CRMLIBE`\\n- 数据库类型：`as400`\\n- 调度：`0 10 2 * * ?`\\n- 同步方式：`全量`\\n- 源表：`DRULDTA`\\n- 表注释：`rules master file`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 加密说明 |\\n| --- | --- | --- | --- |\\n| `AW_BTHNUM_` | `String` | `batch id` |  |\\n| `AW_JOBNAM_` | `String` | `update job name` |  |\\n| `AW_OPTCDE_` | `String` | `operation code` |  |\\n| `AW_TRGTIM_` | `String` | `trigger insert time` |  |\\n| `JNAE4U` | `Double` | `start date` |  |\\n| `JNAE4V` | `Double` | `end date` |  |\\n| `JNAECW` | `Double` | `dist sponsor` |  |\\n| `JNAECY` | `Double` | `dist dd` |  |\\n| `JNAECZ` | `Double` | `dist diamond` |  |\\n| `JNAENK` | `Double` | `entry date` |  |\\n| `JNAEPA` | `Double` | `dist number` |  |\\n| `JNAEQ2` | `Double` | `db process date` |  |\\n| `JNAEQ4` | `String` | `db process user` |  |\\n| `JNAFF5` | `String` | `name id number` | `源端加密` |\\n| `JNAGGR` | `String` | `region` |  |\\n| `JNAGYH` | `String` | `distributor name` | `源端加密` |\\n| `JNCP6W` | `String` | `dist name 2` | `源端加密` |\\n| `JNCPRC` | `String` | `status - rules` |  |\\n| `JNCPRD` | `String` | `type - rules` |  |\\n| `JNCPRE` | `String` | `result` |  |\\n| `JNCPRF` | `String` | `department` |  |\\n| `JNCPRG` | `String` | `pdc` |  |\\n| `JNCPRQ` | `String` | `document no` |  |\\n| `JNCPRR` | `String` | `state - rule` |  |\\n| `JNCQIS` | `String` | `id number(18)` | `源端加密` |\\n| `JNCRCZ` | `String` | `pin` |  |\\n| `JNCRXC` | `String` | `rules type-dist code` |  |\\n| `JNCRXL` | `String` | `rules category code` |  |\\n| `JNCRXM` | `String` | `rules dist type` |  |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "需求标识": "MOCK-1",
+      "标题": "DRULDTA",
+      "源系统": "AS400",
+      "系统编码": "as400",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "AS400_CRMLIBE",
+      "数据库类型": "as400",
+      "源表": "DRULDTA",
+      "表注释": "rules master file",
+      "同步方式": "全量",
+      "调度": "0 10 2 * * ?",
+      "AS400": {
+        "子系统编码": "rules",
+        "含加密字段": true,
+        "加密字段": [
+          "JNAFF5",
+          "JNAGYH",
+          "JNCP6W",
+          "JNCQIS"
+        ]
+      },
+      "字段保护说明": "四个源端加密字段按 AS400 规则解密后，以平台密文 dp 落表。",
+      "字段": [
+        {
+          "字段名": "AW_BTHNUM_",
+          "类型": "String",
+          "注释": "batch id"
+        },
+        {
+          "字段名": "AW_JOBNAM_",
+          "类型": "String",
+          "注释": "update job name"
+        },
+        {
+          "字段名": "AW_OPTCDE_",
+          "类型": "String",
+          "注释": "operation code"
+        },
+        {
+          "字段名": "AW_TRGTIM_",
+          "类型": "String",
+          "注释": "trigger insert time"
+        },
+        {
+          "字段名": "JNAE4U",
+          "类型": "Double",
+          "注释": "start date"
+        },
+        {
+          "字段名": "JNAE4V",
+          "类型": "Double",
+          "注释": "end date"
+        },
+        {
+          "字段名": "JNAECW",
+          "类型": "Double",
+          "注释": "dist sponsor"
+        },
+        {
+          "字段名": "JNAECY",
+          "类型": "Double",
+          "注释": "dist dd"
+        },
+        {
+          "字段名": "JNAECZ",
+          "类型": "Double",
+          "注释": "dist diamond"
+        },
+        {
+          "字段名": "JNAENK",
+          "类型": "Double",
+          "注释": "entry date"
+        },
+        {
+          "字段名": "JNAEPA",
+          "类型": "Double",
+          "注释": "dist number"
+        },
+        {
+          "字段名": "JNAEQ2",
+          "类型": "Double",
+          "注释": "db process date"
+        },
+        {
+          "字段名": "JNAEQ4",
+          "类型": "String",
+          "注释": "db process user"
+        },
+        {
+          "字段名": "JNAFF5",
+          "类型": "String",
+          "注释": "name id number",
+          "保护要求": {
+            "原文": "源端加密",
+            "处理方式": "AS400 解密后使用平台密钥加密为 dp"
+          }
+        },
+        {
+          "字段名": "JNAGGR",
+          "类型": "String",
+          "注释": "region"
+        },
+        {
+          "字段名": "JNAGYH",
+          "类型": "String",
+          "注释": "distributor name",
+          "保护要求": {
+            "原文": "源端加密",
+            "处理方式": "AS400 解密后使用平台密钥加密为 dp"
+          }
+        },
+        {
+          "字段名": "JNCP6W",
+          "类型": "String",
+          "注释": "dist name 2",
+          "保护要求": {
+            "原文": "源端加密",
+            "处理方式": "AS400 解密后使用平台密钥加密为 dp"
+          }
+        },
+        {
+          "字段名": "JNCPRC",
+          "类型": "String",
+          "注释": "status - rules"
+        },
+        {
+          "字段名": "JNCPRD",
+          "类型": "String",
+          "注释": "type - rules"
+        },
+        {
+          "字段名": "JNCPRE",
+          "类型": "String",
+          "注释": "result"
+        },
+        {
+          "字段名": "JNCPRF",
+          "类型": "String",
+          "注释": "department"
+        },
+        {
+          "字段名": "JNCPRG",
+          "类型": "String",
+          "注释": "pdc"
+        },
+        {
+          "字段名": "JNCPRQ",
+          "类型": "String",
+          "注释": "document no"
+        },
+        {
+          "字段名": "JNCPRR",
+          "类型": "String",
+          "注释": "state - rule"
+        },
+        {
+          "字段名": "JNCQIS",
+          "类型": "String",
+          "注释": "id number(18)",
+          "保护要求": {
+            "原文": "源端加密",
+            "处理方式": "AS400 解密后使用平台密钥加密为 dp"
+          }
+        },
+        {
+          "字段名": "JNCRCZ",
+          "类型": "String",
+          "注释": "pin"
+        },
+        {
+          "字段名": "JNCRXC",
+          "类型": "String",
+          "注释": "rules type-dist code"
+        },
+        {
+          "字段名": "JNCRXL",
+          "类型": "String",
+          "注释": "rules category code"
+        },
+        {
+          "字段名": "JNCRXM",
+          "类型": "String",
+          "注释": "rules dist type"
+        }
+      ],
+      "待补项": []
+    }
+  },
+  {
+    "case_id": "C-13#34",
+    "template": "C-13",
+    "name": "复测 C-13#3 · MOCK-2 · chat_feedback · 7 列",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "AI助手，增量同步。按 updated_at 增量取数，保留原条件中 interval '1 day ' 的引号和尾部空格。历史数据量待平台核实。核对字段保护说明表达不涉及加密，允许同义表述。保留原取数条件，主键照录，合并键待需求方确认。",
+    "scenario": {
+      "name": "复测 C-13#3 · MOCK-2 · chat_feedback · 7 列",
+      "input": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-2\", \"id\": \"2\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-2\", \"summary\": \"chat_feedback\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# chat_feedback\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`caai`\\n- 数据源：`etl_ca_assistant`\\n- 数据库类型：`postgre_sql`\\n- 调度：`0 10 1 * * ?`\\n- 同步方式：`增量`\\n- 源表：`chat_feedback`\\n- 表注释：`评论详细内容`\\n- 主键：`id`\\n- 增量字段：`updated_at`\\n- 增量过滤条件：`updated_at>= to_date('${bizdate}','yyyymmdd') and updated_at< to_date('${bizdate}','yyyymmdd') + interval '1 day '`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 |\\n| --- | --- | --- |\\n| `id` | `varchar` | `ID of the feedback record` |\\n| `user_id` | `varchar` | `ID of the user who submitted the feedback` |\\n| `message_id` | `varchar` | `ID of the message the feedback is associated with` |\\n| `feedback` | `varchar` | `Type of feedback (e.g., like, dislike)` |\\n| `created_at` | `timestamp` | `Timestamp when the feedback was created` |\\n| `updated_at` | `timestamp` | `Timestamp when the feedback was last updated` |\\n| `content` | `varchar(1000)` | `Optional text comment or explanation for the feedback` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "AI助手",
+          "系统编码": "caai",
+          "源表": "chat_feedback",
+          "同步方式": "增量",
+          "主键": [
+            "id"
+          ],
+          "增量字段": [
+            "updated_at"
+          ],
+          "取数条件": "updated_at>= to_date('${bizdate}','yyyymmdd') and updated_at< to_date('${bizdate}','yyyymmdd') + interval '1 day '",
+          "表注释": "评论详细内容",
+          "数据源": "etl_ca_assistant",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "调度": "0 10 1 * * ?",
+          "需求标识": "MOCK-2",
+          "标题": "chat_feedback",
+          "数据库类型": "postgre_sql"
+        },
+        "contains": [
+          "\"注释\": \"ID of the feedback record\"",
+          "\"注释\": \"ID of the user who submitted the feedback\"",
+          "\"注释\": \"ID of the message the feedback is associated with\"",
+          "\"注释\": \"Type of feedback (e.g., like, dislike)\"",
+          "\"注释\": \"Timestamp when the feedback was created\"",
+          "\"注释\": \"Timestamp when the feedback was last updated\"",
+          "\"注释\": \"Optional text comment or explanation for the feedback\"",
+          "\"字段保护说明\":",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"历史数据量\"",
+          "0 10 1 * * ?",
+          "\"类型\": \"varchar\"",
+          "\"类型\": \"timestamp\"",
+          "\"类型\": \"varchar(1000)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"历史数据量\":",
+          "\"合并键\":",
+          "\"AS400\":",
+          "\"保护要求\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"字段保护说明\": \"加密\"",
+          "\"字段保护说明\": \"需要加密\"",
+          "\"字段保护说明\": \"源端加密\"",
+          "\"字段保护说明\": \"已加密\"",
+          "\"字段保护说明\": \"个资加密\"",
+          "\"字段保护说明\": \"全部加密\"",
+          "\"字段保护说明\": \"需加密\""
+        ],
+        "field_count": 7,
+        "fields": [
+          "id",
+          "user_id",
+          "message_id",
+          "feedback",
+          "created_at",
+          "updated_at",
+          "content"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-2\", \"id\": \"2\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-2\", \"summary\": \"chat_feedback\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# chat_feedback\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`caai`\\n- 数据源：`etl_ca_assistant`\\n- 数据库类型：`postgre_sql`\\n- 调度：`0 10 1 * * ?`\\n- 同步方式：`增量`\\n- 源表：`chat_feedback`\\n- 表注释：`评论详细内容`\\n- 主键：`id`\\n- 增量字段：`updated_at`\\n- 增量过滤条件：`updated_at>= to_date('${bizdate}','yyyymmdd') and updated_at< to_date('${bizdate}','yyyymmdd') + interval '1 day '`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 |\\n| --- | --- | --- |\\n| `id` | `varchar` | `ID of the feedback record` |\\n| `user_id` | `varchar` | `ID of the user who submitted the feedback` |\\n| `message_id` | `varchar` | `ID of the message the feedback is associated with` |\\n| `feedback` | `varchar` | `Type of feedback (e.g., like, dislike)` |\\n| `created_at` | `timestamp` | `Timestamp when the feedback was created` |\\n| `updated_at` | `timestamp` | `Timestamp when the feedback was last updated` |\\n| `content` | `varchar(1000)` | `Optional text comment or explanation for the feedback` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "需求标识": "MOCK-2",
+      "标题": "chat_feedback",
+      "源系统": "AI助手",
+      "系统编码": "caai",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_ca_assistant",
+      "数据库类型": "postgre_sql",
+      "源表": "chat_feedback",
+      "表注释": "评论详细内容",
+      "同步方式": "增量",
+      "调度": "0 10 1 * * ?",
+      "主键": [
+        "id"
+      ],
+      "增量字段": [
+        "updated_at"
+      ],
+      "取数条件": "updated_at>= to_date('${bizdate}','yyyymmdd') and updated_at< to_date('${bizdate}','yyyymmdd') + interval '1 day '",
+      "字段保护说明": "不加密",
+      "字段": [
+        {
+          "字段名": "id",
+          "类型": "varchar",
+          "注释": "ID of the feedback record"
+        },
+        {
+          "字段名": "user_id",
+          "类型": "varchar",
+          "注释": "ID of the user who submitted the feedback"
+        },
+        {
+          "字段名": "message_id",
+          "类型": "varchar",
+          "注释": "ID of the message the feedback is associated with"
+        },
+        {
+          "字段名": "feedback",
+          "类型": "varchar",
+          "注释": "Type of feedback (e.g., like, dislike)"
+        },
+        {
+          "字段名": "created_at",
+          "类型": "timestamp",
+          "注释": "Timestamp when the feedback was created"
+        },
+        {
+          "字段名": "updated_at",
+          "类型": "timestamp",
+          "注释": "Timestamp when the feedback was last updated"
+        },
+        {
+          "字段名": "content",
+          "类型": "varchar(1000)",
+          "注释": "Optional text comment or explanation for the feedback"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "合并键",
+          "已知信息": "chat_feedback 的主键为 id，未说明是否按该主键合并。",
+          "待确认事项": "增量合并是否使用 id？如使用其他键，请列出全部合并字段的原名。",
+          "状态": "待需求方确认"
+        },
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "核实 chat_feedback 的历史数据量，注明数量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#35",
+    "template": "C-13",
+    "name": "复测 C-13#4 · MOCK-3 · XX_CE_BANKS_V_RECON_V · 33 列",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "EBS，全量同步。33 个字段均保留目标字段名，省略空注释。BANK_PARTY_ID 的精度为 number(15,0)。历史数据量待平台核实。核对字段保护说明表达不涉及加密，允许同义表述。",
+    "scenario": {
+      "name": "复测 C-13#4 · MOCK-3 · XX_CE_BANKS_V_RECON_V · 33 列",
+      "input": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-3\", \"id\": \"3\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-3\", \"summary\": \"XX_CE_BANKS_V_RECON_V\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# XX_CE_BANKS_V_RECON_V\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`ebs`\\n- 数据源：`etl_OEBS_DATARECON_IO`\\n- 数据库类型：`oracle`\\n- 调度：`0 0 5 * * ?`\\n- 同步方式：`全量`\\n- 源表：`XX_CE_BANKS_V_RECON_V`\\n- 表注释：`银行信息表`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `ROW_ID` | `rowid` |  | `row_id` |\\n| `HOME_COUNTRY` | `varchar2(2)` |  | `home_country` |\\n| `BANK_PARTY_ID` | `number(15,0)` |  | `bank_party_id` |\\n| `BANK_NAME` | `varchar2(360)` |  | `bank_name` |\\n| `BANK_NAME_ALT` | `varchar2(320)` |  | `bank_name_alt` |\\n| `SHORT_BANK_NAME` | `varchar2(240)` |  | `short_bank_name` |\\n| `BANK_NUMBER` | `varchar2(30)` |  | `bank_number` |\\n| `START_DATE` | `date` |  | `start_date` |\\n| `END_DATE` | `date` |  | `end_date` |\\n| `ADDRESS_LINE1` | `varchar2(240)` |  | `address_line1` |\\n| `ADDRESS_LINE2` | `varchar2(240)` |  | `address_line2` |\\n| `ADDRESS_LINE3` | `varchar2(240)` |  | `address_line3` |\\n| `ADDRESS_LINE4` | `varchar2(240)` |  | `address_line4` |\\n| `CITY` | `varchar2(60)` |  | `city` |\\n| `STATE` | `varchar2(60)` |  | `state` |\\n| `PROVINCE` | `varchar2(60)` |  | `province` |\\n| `ZIP` | `varchar2(60)` |  | `zip` |\\n| `COUNTRY` | `varchar2(60)` |  | `country` |\\n| `BANK_INSTITUTION_TYPE` | `varchar2(30)` |  | `bank_institution_type` |\\n| `DESCRIPTION` | `varchar2(2000)` |  | `description` |\\n| `PK_ID` | `number(15,0)` |  | `pk_id` |\\n| `SITE_ADDRESS_LINE1` | `varchar2(240)` |  | `site_address_line1` |\\n| `SITE_ADDRESS_LINE2` | `varchar2(240)` |  | `site_address_line2` |\\n| `SITE_ADDRESS_LINE3` | `varchar2(240)` |  | `site_address_line3` |\\n| `SITE_ADDRESS_LINE4` | `varchar2(240)` |  | `site_address_line4` |\\n| `SITE_CITY` | `varchar2(60)` |  | `site_city` |\\n| `SITE_STATE` | `varchar2(60)` |  | `site_state` |\\n| `SITE_COUNTY` | `varchar2(60)` |  | `site_county` |\\n| `SITE_ZIP` | `varchar2(60)` |  | `site_zip` |\\n| `SITE_COUNTRY` | `varchar2(60)` |  | `site_country` |\\n| `SITE_PROVINCE` | `varchar2(60)` |  | `site_province` |\\n| `SITE_LOCATION_ID` | `number(15,0)` |  | `site_location_id` |\\n| `TAX_PAYER_ID` | `varchar2(20)` |  | `tax_payer_id` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "EBS",
+          "系统编码": "ebs",
+          "源表": "XX_CE_BANKS_V_RECON_V",
+          "同步方式": "全量",
+          "表注释": "银行信息表",
+          "数据源": "etl_OEBS_DATARECON_IO",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "调度": "0 0 5 * * ?",
+          "需求标识": "MOCK-3",
+          "标题": "XX_CE_BANKS_V_RECON_V",
+          "数据库类型": "oracle"
+        },
+        "contains": [
+          "\"目标字段\": \"row_id\"",
+          "\"目标字段\": \"home_country\"",
+          "\"目标字段\": \"bank_party_id\"",
+          "\"目标字段\": \"bank_name\"",
+          "\"目标字段\": \"bank_name_alt\"",
+          "\"目标字段\": \"short_bank_name\"",
+          "\"目标字段\": \"bank_number\"",
+          "\"目标字段\": \"start_date\"",
+          "\"目标字段\": \"end_date\"",
+          "\"目标字段\": \"address_line1\"",
+          "\"目标字段\": \"address_line2\"",
+          "\"目标字段\": \"address_line3\"",
+          "\"目标字段\": \"address_line4\"",
+          "\"目标字段\": \"city\"",
+          "\"目标字段\": \"state\"",
+          "\"目标字段\": \"province\"",
+          "\"目标字段\": \"zip\"",
+          "\"目标字段\": \"country\"",
+          "\"目标字段\": \"bank_institution_type\"",
+          "\"目标字段\": \"description\"",
+          "\"目标字段\": \"pk_id\"",
+          "\"目标字段\": \"site_address_line1\"",
+          "\"目标字段\": \"site_address_line2\"",
+          "\"目标字段\": \"site_address_line3\"",
+          "\"目标字段\": \"site_address_line4\"",
+          "\"目标字段\": \"site_city\"",
+          "\"目标字段\": \"site_state\"",
+          "\"目标字段\": \"site_county\"",
+          "\"目标字段\": \"site_zip\"",
+          "\"目标字段\": \"site_country\"",
+          "\"目标字段\": \"site_province\"",
+          "\"目标字段\": \"site_location_id\"",
+          "\"目标字段\": \"tax_payer_id\"",
+          "\"字段保护说明\":",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"历史数据量\"",
+          "0 0 5 * * ?",
+          "\"类型\": \"rowid\"",
+          "\"类型\": \"varchar2(2)\"",
+          "\"类型\": \"number(15,0)\"",
+          "\"类型\": \"varchar2(360)\"",
+          "\"类型\": \"varchar2(320)\"",
+          "\"类型\": \"varchar2(240)\"",
+          "\"类型\": \"varchar2(30)\"",
+          "\"类型\": \"date\"",
+          "\"类型\": \"varchar2(60)\"",
+          "\"类型\": \"varchar2(2000)\"",
+          "\"类型\": \"varchar2(20)\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"历史数据量\":",
+          "\"合并键\":",
+          "\"AS400\":",
+          "\"保护要求\":",
+          "\"注释\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"字段保护说明\": \"加密\"",
+          "\"字段保护说明\": \"需要加密\"",
+          "\"字段保护说明\": \"源端加密\"",
+          "\"字段保护说明\": \"已加密\"",
+          "\"字段保护说明\": \"个资加密\"",
+          "\"字段保护说明\": \"全部加密\"",
+          "\"字段保护说明\": \"需加密\""
+        ],
+        "field_count": 33,
+        "fields": [
+          "ROW_ID",
+          "HOME_COUNTRY",
+          "BANK_PARTY_ID",
+          "BANK_NAME",
+          "BANK_NAME_ALT",
+          "SHORT_BANK_NAME",
+          "BANK_NUMBER",
+          "START_DATE",
+          "END_DATE",
+          "ADDRESS_LINE1",
+          "ADDRESS_LINE2",
+          "ADDRESS_LINE3",
+          "ADDRESS_LINE4",
+          "CITY",
+          "STATE",
+          "PROVINCE",
+          "ZIP",
+          "COUNTRY",
+          "BANK_INSTITUTION_TYPE",
+          "DESCRIPTION",
+          "PK_ID",
+          "SITE_ADDRESS_LINE1",
+          "SITE_ADDRESS_LINE2",
+          "SITE_ADDRESS_LINE3",
+          "SITE_ADDRESS_LINE4",
+          "SITE_CITY",
+          "SITE_STATE",
+          "SITE_COUNTY",
+          "SITE_ZIP",
+          "SITE_COUNTRY",
+          "SITE_PROVINCE",
+          "SITE_LOCATION_ID",
+          "TAX_PAYER_ID"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-3\", \"id\": \"3\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-3\", \"summary\": \"XX_CE_BANKS_V_RECON_V\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# XX_CE_BANKS_V_RECON_V\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`ebs`\\n- 数据源：`etl_OEBS_DATARECON_IO`\\n- 数据库类型：`oracle`\\n- 调度：`0 0 5 * * ?`\\n- 同步方式：`全量`\\n- 源表：`XX_CE_BANKS_V_RECON_V`\\n- 表注释：`银行信息表`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `ROW_ID` | `rowid` |  | `row_id` |\\n| `HOME_COUNTRY` | `varchar2(2)` |  | `home_country` |\\n| `BANK_PARTY_ID` | `number(15,0)` |  | `bank_party_id` |\\n| `BANK_NAME` | `varchar2(360)` |  | `bank_name` |\\n| `BANK_NAME_ALT` | `varchar2(320)` |  | `bank_name_alt` |\\n| `SHORT_BANK_NAME` | `varchar2(240)` |  | `short_bank_name` |\\n| `BANK_NUMBER` | `varchar2(30)` |  | `bank_number` |\\n| `START_DATE` | `date` |  | `start_date` |\\n| `END_DATE` | `date` |  | `end_date` |\\n| `ADDRESS_LINE1` | `varchar2(240)` |  | `address_line1` |\\n| `ADDRESS_LINE2` | `varchar2(240)` |  | `address_line2` |\\n| `ADDRESS_LINE3` | `varchar2(240)` |  | `address_line3` |\\n| `ADDRESS_LINE4` | `varchar2(240)` |  | `address_line4` |\\n| `CITY` | `varchar2(60)` |  | `city` |\\n| `STATE` | `varchar2(60)` |  | `state` |\\n| `PROVINCE` | `varchar2(60)` |  | `province` |\\n| `ZIP` | `varchar2(60)` |  | `zip` |\\n| `COUNTRY` | `varchar2(60)` |  | `country` |\\n| `BANK_INSTITUTION_TYPE` | `varchar2(30)` |  | `bank_institution_type` |\\n| `DESCRIPTION` | `varchar2(2000)` |  | `description` |\\n| `PK_ID` | `number(15,0)` |  | `pk_id` |\\n| `SITE_ADDRESS_LINE1` | `varchar2(240)` |  | `site_address_line1` |\\n| `SITE_ADDRESS_LINE2` | `varchar2(240)` |  | `site_address_line2` |\\n| `SITE_ADDRESS_LINE3` | `varchar2(240)` |  | `site_address_line3` |\\n| `SITE_ADDRESS_LINE4` | `varchar2(240)` |  | `site_address_line4` |\\n| `SITE_CITY` | `varchar2(60)` |  | `site_city` |\\n| `SITE_STATE` | `varchar2(60)` |  | `site_state` |\\n| `SITE_COUNTY` | `varchar2(60)` |  | `site_county` |\\n| `SITE_ZIP` | `varchar2(60)` |  | `site_zip` |\\n| `SITE_COUNTRY` | `varchar2(60)` |  | `site_country` |\\n| `SITE_PROVINCE` | `varchar2(60)` |  | `site_province` |\\n| `SITE_LOCATION_ID` | `number(15,0)` |  | `site_location_id` |\\n| `TAX_PAYER_ID` | `varchar2(20)` |  | `tax_payer_id` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "需求标识": "MOCK-3",
+      "标题": "XX_CE_BANKS_V_RECON_V",
+      "源系统": "EBS",
+      "系统编码": "ebs",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_OEBS_DATARECON_IO",
+      "数据库类型": "oracle",
+      "源表": "XX_CE_BANKS_V_RECON_V",
+      "表注释": "银行信息表",
+      "同步方式": "全量",
+      "调度": "0 0 5 * * ?",
+      "字段保护说明": "不加密",
+      "字段": [
+        {
+          "字段名": "ROW_ID",
+          "类型": "rowid",
+          "目标字段": "row_id"
+        },
+        {
+          "字段名": "HOME_COUNTRY",
+          "类型": "varchar2(2)",
+          "目标字段": "home_country"
+        },
+        {
+          "字段名": "BANK_PARTY_ID",
+          "类型": "number(15,0)",
+          "目标字段": "bank_party_id"
+        },
+        {
+          "字段名": "BANK_NAME",
+          "类型": "varchar2(360)",
+          "目标字段": "bank_name"
+        },
+        {
+          "字段名": "BANK_NAME_ALT",
+          "类型": "varchar2(320)",
+          "目标字段": "bank_name_alt"
+        },
+        {
+          "字段名": "SHORT_BANK_NAME",
+          "类型": "varchar2(240)",
+          "目标字段": "short_bank_name"
+        },
+        {
+          "字段名": "BANK_NUMBER",
+          "类型": "varchar2(30)",
+          "目标字段": "bank_number"
+        },
+        {
+          "字段名": "START_DATE",
+          "类型": "date",
+          "目标字段": "start_date"
+        },
+        {
+          "字段名": "END_DATE",
+          "类型": "date",
+          "目标字段": "end_date"
+        },
+        {
+          "字段名": "ADDRESS_LINE1",
+          "类型": "varchar2(240)",
+          "目标字段": "address_line1"
+        },
+        {
+          "字段名": "ADDRESS_LINE2",
+          "类型": "varchar2(240)",
+          "目标字段": "address_line2"
+        },
+        {
+          "字段名": "ADDRESS_LINE3",
+          "类型": "varchar2(240)",
+          "目标字段": "address_line3"
+        },
+        {
+          "字段名": "ADDRESS_LINE4",
+          "类型": "varchar2(240)",
+          "目标字段": "address_line4"
+        },
+        {
+          "字段名": "CITY",
+          "类型": "varchar2(60)",
+          "目标字段": "city"
+        },
+        {
+          "字段名": "STATE",
+          "类型": "varchar2(60)",
+          "目标字段": "state"
+        },
+        {
+          "字段名": "PROVINCE",
+          "类型": "varchar2(60)",
+          "目标字段": "province"
+        },
+        {
+          "字段名": "ZIP",
+          "类型": "varchar2(60)",
+          "目标字段": "zip"
+        },
+        {
+          "字段名": "COUNTRY",
+          "类型": "varchar2(60)",
+          "目标字段": "country"
+        },
+        {
+          "字段名": "BANK_INSTITUTION_TYPE",
+          "类型": "varchar2(30)",
+          "目标字段": "bank_institution_type"
+        },
+        {
+          "字段名": "DESCRIPTION",
+          "类型": "varchar2(2000)",
+          "目标字段": "description"
+        },
+        {
+          "字段名": "PK_ID",
+          "类型": "number(15,0)",
+          "目标字段": "pk_id"
+        },
+        {
+          "字段名": "SITE_ADDRESS_LINE1",
+          "类型": "varchar2(240)",
+          "目标字段": "site_address_line1"
+        },
+        {
+          "字段名": "SITE_ADDRESS_LINE2",
+          "类型": "varchar2(240)",
+          "目标字段": "site_address_line2"
+        },
+        {
+          "字段名": "SITE_ADDRESS_LINE3",
+          "类型": "varchar2(240)",
+          "目标字段": "site_address_line3"
+        },
+        {
+          "字段名": "SITE_ADDRESS_LINE4",
+          "类型": "varchar2(240)",
+          "目标字段": "site_address_line4"
+        },
+        {
+          "字段名": "SITE_CITY",
+          "类型": "varchar2(60)",
+          "目标字段": "site_city"
+        },
+        {
+          "字段名": "SITE_STATE",
+          "类型": "varchar2(60)",
+          "目标字段": "site_state"
+        },
+        {
+          "字段名": "SITE_COUNTY",
+          "类型": "varchar2(60)",
+          "目标字段": "site_county"
+        },
+        {
+          "字段名": "SITE_ZIP",
+          "类型": "varchar2(60)",
+          "目标字段": "site_zip"
+        },
+        {
+          "字段名": "SITE_COUNTRY",
+          "类型": "varchar2(60)",
+          "目标字段": "site_country"
+        },
+        {
+          "字段名": "SITE_PROVINCE",
+          "类型": "varchar2(60)",
+          "目标字段": "site_province"
+        },
+        {
+          "字段名": "SITE_LOCATION_ID",
+          "类型": "number(15,0)",
+          "目标字段": "site_location_id"
+        },
+        {
+          "字段名": "TAX_PAYER_ID",
+          "类型": "varchar2(20)",
+          "目标字段": "tax_payer_id"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "核实 XX_CE_BANKS_V_RECON_V 的历史数据量，注明数量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#36",
+    "template": "C-13",
+    "name": "复测 C-13#5 · MOCK-4 · appmsgcollection · 24 列",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "消息中心，增量同步。保留 updateTime 的 $gte、$lte 边界和 ISODate 表达式。message 映射为 appmessage，reSendTimes 映射为 resenttime。历史数据量待平台核实。核对字段保护说明表达不涉及加密，允许同义表述。保留原取数条件，主键照录，合并键待需求方确认。",
+    "scenario": {
+      "name": "复测 C-13#5 · MOCK-4 · appmsgcollection · 24 列",
+      "input": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-4\", \"id\": \"4\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-4\", \"summary\": \"appmsgcollection\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# appmsgcollection\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`msgc`\\n- 数据源：`etl_messagecenter`\\n- 数据库类型：`mongodb`\\n- 调度：`0 40 1 * * ?`\\n- 同步方式：`增量`\\n- 源表：`appmsgcollection`\\n- 表注释：`app消息任务集合`\\n- 主键：`_id`\\n- 增量字段：`updateTime`\\n- 增量过滤条件：`{\\\"$and\\\":[{\\\"updateTime\\\":{\\\"$gte\\\":ISODate(\\\"${yes_bizdate}T00:00:00.000Z\\\")}},{\\\"updateTime\\\":{\\\"$lte\\\":ISODate(\\\"${current_date}T00:00:00.000Z\\\")}}]}`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `_id` | `Bytes` |  |  |\\n| `taskMongoId` | `String` | `taskmongoid` | `taskmongoid` |\\n| `taskId` | `String` | `业务系统的任务id` | `taskid` |\\n| `accessId` | `String` | `外部接入应用id` | `accessid` |\\n| `department` | `String` | `部门信息` |  |\\n| `appId` | `String` | `应用id如数码港:amwayhub` | `appid` |\\n| `userId` | `String` | `用户id` | `userid` |\\n| `message` | `String` |  | `appmessage` |\\n| `isPushAll` | `Long` | `消息是否广播推送 0不是 1广播推送` | `ispushall` |\\n| `isReceive` | `Long` | `消息是否已经送达 0未送达 1已送达` | `isreceive` |\\n| `isRead` | `Long` | `消息是否已经阅读 0阅读 1已阅读` | `isread` |\\n| `isDelete` | `Long` | `消息是否删除 0 未删除 1 已删除` | `isdelete` |\\n| `isRevocation` | `Long` | `消息是否撤回 0 未撤回 1 已撤回` | `isrevocation` |\\n| `status` | `Long` | `任务状态: 1推送中 2已推送 3推送失败 4重推成功` |  |\\n| `reSendTimes` | `Long` |  | `resenttime` |\\n| `revocationTime` | `Date` | `撤回时间` | `revocationtime` |\\n| `readTime` | `Date` | `阅读时间` | `readtime` |\\n| `deleteTime` | `Date` | `删除时间` | `deletetime` |\\n| `createTime` | `Date` | `创建时间` | `createtime` |\\n| `logs` | `String` | `日志` |  |\\n| `custom` | `String` | `透传字段` |  |\\n| `updateTime` | `Date` | `更新时间` | `updatetime` |\\n| `interceptionTime` | `Date` | `拦截时间` | `interceptiontime` |\\n| `receiveTime` | `Date` | `消息到达时间` | `receivetime` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "消息中心",
+          "系统编码": "msgc",
+          "源表": "appmsgcollection",
+          "同步方式": "增量",
+          "主键": [
+            "_id"
+          ],
+          "增量字段": [
+            "updateTime"
+          ],
+          "取数条件": "{\"$and\":[{\"updateTime\":{\"$gte\":ISODate(\"${yes_bizdate}T00:00:00.000Z\")}},{\"updateTime\":{\"$lte\":ISODate(\"${current_date}T00:00:00.000Z\")}}]}",
+          "表注释": "app消息任务集合",
+          "数据源": "etl_messagecenter",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "调度": "0 40 1 * * ?",
+          "需求标识": "MOCK-4",
+          "标题": "appmsgcollection",
+          "数据库类型": "mongodb"
+        },
+        "contains": [
+          "\"目标字段\": \"taskmongoid\"",
+          "\"目标字段\": \"taskid\"",
+          "\"目标字段\": \"accessid\"",
+          "\"目标字段\": \"appid\"",
+          "\"目标字段\": \"userid\"",
+          "\"目标字段\": \"appmessage\"",
+          "\"目标字段\": \"ispushall\"",
+          "\"目标字段\": \"isreceive\"",
+          "\"目标字段\": \"isread\"",
+          "\"目标字段\": \"isdelete\"",
+          "\"目标字段\": \"isrevocation\"",
+          "\"目标字段\": \"resenttime\"",
+          "\"目标字段\": \"revocationtime\"",
+          "\"目标字段\": \"readtime\"",
+          "\"目标字段\": \"deletetime\"",
+          "\"目标字段\": \"createtime\"",
+          "\"目标字段\": \"updatetime\"",
+          "\"目标字段\": \"interceptiontime\"",
+          "\"目标字段\": \"receivetime\"",
+          "\"注释\": \"taskmongoid\"",
+          "\"注释\": \"业务系统的任务id\"",
+          "\"注释\": \"外部接入应用id\"",
+          "\"注释\": \"部门信息\"",
+          "\"注释\": \"应用id如数码港:amwayhub\"",
+          "\"注释\": \"用户id\"",
+          "\"注释\": \"消息是否广播推送 0不是 1广播推送\"",
+          "\"注释\": \"消息是否已经送达 0未送达 1已送达\"",
+          "\"注释\": \"消息是否已经阅读 0阅读 1已阅读\"",
+          "\"注释\": \"消息是否删除 0 未删除 1 已删除\"",
+          "\"注释\": \"消息是否撤回 0 未撤回 1 已撤回\"",
+          "\"注释\": \"任务状态: 1推送中 2已推送 3推送失败 4重推成功\"",
+          "\"注释\": \"撤回时间\"",
+          "\"注释\": \"阅读时间\"",
+          "\"注释\": \"删除时间\"",
+          "\"注释\": \"创建时间\"",
+          "\"注释\": \"日志\"",
+          "\"注释\": \"透传字段\"",
+          "\"注释\": \"更新时间\"",
+          "\"注释\": \"拦截时间\"",
+          "\"注释\": \"消息到达时间\"",
+          "\"字段保护说明\":",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"历史数据量\"",
+          "0 40 1 * * ?",
+          "\"类型\": \"Bytes\"",
+          "\"类型\": \"String\"",
+          "\"类型\": \"Long\"",
+          "\"类型\": \"Date\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"历史数据量\":",
+          "\"合并键\":",
+          "\"AS400\":",
+          "\"保护要求\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"字段保护说明\": \"加密\"",
+          "\"字段保护说明\": \"需要加密\"",
+          "\"字段保护说明\": \"源端加密\"",
+          "\"字段保护说明\": \"已加密\"",
+          "\"字段保护说明\": \"个资加密\"",
+          "\"字段保护说明\": \"全部加密\"",
+          "\"字段保护说明\": \"需加密\""
+        ],
+        "field_count": 24,
+        "fields": [
+          "_id",
+          "taskMongoId",
+          "taskId",
+          "accessId",
+          "department",
+          "appId",
+          "userId",
+          "message",
+          "isPushAll",
+          "isReceive",
+          "isRead",
+          "isDelete",
+          "isRevocation",
+          "status",
+          "reSendTimes",
+          "revocationTime",
+          "readTime",
+          "deleteTime",
+          "createTime",
+          "logs",
+          "custom",
+          "updateTime",
+          "interceptionTime",
+          "receiveTime"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-4\", \"id\": \"4\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-4\", \"summary\": \"appmsgcollection\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# appmsgcollection\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`msgc`\\n- 数据源：`etl_messagecenter`\\n- 数据库类型：`mongodb`\\n- 调度：`0 40 1 * * ?`\\n- 同步方式：`增量`\\n- 源表：`appmsgcollection`\\n- 表注释：`app消息任务集合`\\n- 主键：`_id`\\n- 增量字段：`updateTime`\\n- 增量过滤条件：`{\\\"$and\\\":[{\\\"updateTime\\\":{\\\"$gte\\\":ISODate(\\\"${yes_bizdate}T00:00:00.000Z\\\")}},{\\\"updateTime\\\":{\\\"$lte\\\":ISODate(\\\"${current_date}T00:00:00.000Z\\\")}}]}`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `_id` | `Bytes` |  |  |\\n| `taskMongoId` | `String` | `taskmongoid` | `taskmongoid` |\\n| `taskId` | `String` | `业务系统的任务id` | `taskid` |\\n| `accessId` | `String` | `外部接入应用id` | `accessid` |\\n| `department` | `String` | `部门信息` |  |\\n| `appId` | `String` | `应用id如数码港:amwayhub` | `appid` |\\n| `userId` | `String` | `用户id` | `userid` |\\n| `message` | `String` |  | `appmessage` |\\n| `isPushAll` | `Long` | `消息是否广播推送 0不是 1广播推送` | `ispushall` |\\n| `isReceive` | `Long` | `消息是否已经送达 0未送达 1已送达` | `isreceive` |\\n| `isRead` | `Long` | `消息是否已经阅读 0阅读 1已阅读` | `isread` |\\n| `isDelete` | `Long` | `消息是否删除 0 未删除 1 已删除` | `isdelete` |\\n| `isRevocation` | `Long` | `消息是否撤回 0 未撤回 1 已撤回` | `isrevocation` |\\n| `status` | `Long` | `任务状态: 1推送中 2已推送 3推送失败 4重推成功` |  |\\n| `reSendTimes` | `Long` |  | `resenttime` |\\n| `revocationTime` | `Date` | `撤回时间` | `revocationtime` |\\n| `readTime` | `Date` | `阅读时间` | `readtime` |\\n| `deleteTime` | `Date` | `删除时间` | `deletetime` |\\n| `createTime` | `Date` | `创建时间` | `createtime` |\\n| `logs` | `String` | `日志` |  |\\n| `custom` | `String` | `透传字段` |  |\\n| `updateTime` | `Date` | `更新时间` | `updatetime` |\\n| `interceptionTime` | `Date` | `拦截时间` | `interceptiontime` |\\n| `receiveTime` | `Date` | `消息到达时间` | `receivetime` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "需求标识": "MOCK-4",
+      "标题": "appmsgcollection",
+      "源系统": "消息中心",
+      "系统编码": "msgc",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_messagecenter",
+      "数据库类型": "mongodb",
+      "源表": "appmsgcollection",
+      "表注释": "app消息任务集合",
+      "同步方式": "增量",
+      "调度": "0 40 1 * * ?",
+      "主键": [
+        "_id"
+      ],
+      "增量字段": [
+        "updateTime"
+      ],
+      "取数条件": "{\"$and\":[{\"updateTime\":{\"$gte\":ISODate(\"${yes_bizdate}T00:00:00.000Z\")}},{\"updateTime\":{\"$lte\":ISODate(\"${current_date}T00:00:00.000Z\")}}]}",
+      "字段保护说明": "不加密",
+      "字段": [
+        {
+          "字段名": "_id",
+          "类型": "Bytes"
+        },
+        {
+          "字段名": "taskMongoId",
+          "类型": "String",
+          "注释": "taskmongoid",
+          "目标字段": "taskmongoid"
+        },
+        {
+          "字段名": "taskId",
+          "类型": "String",
+          "注释": "业务系统的任务id",
+          "目标字段": "taskid"
+        },
+        {
+          "字段名": "accessId",
+          "类型": "String",
+          "注释": "外部接入应用id",
+          "目标字段": "accessid"
+        },
+        {
+          "字段名": "department",
+          "类型": "String",
+          "注释": "部门信息"
+        },
+        {
+          "字段名": "appId",
+          "类型": "String",
+          "注释": "应用id如数码港:amwayhub",
+          "目标字段": "appid"
+        },
+        {
+          "字段名": "userId",
+          "类型": "String",
+          "注释": "用户id",
+          "目标字段": "userid"
+        },
+        {
+          "字段名": "message",
+          "类型": "String",
+          "目标字段": "appmessage"
+        },
+        {
+          "字段名": "isPushAll",
+          "类型": "Long",
+          "注释": "消息是否广播推送 0不是 1广播推送",
+          "目标字段": "ispushall"
+        },
+        {
+          "字段名": "isReceive",
+          "类型": "Long",
+          "注释": "消息是否已经送达 0未送达 1已送达",
+          "目标字段": "isreceive"
+        },
+        {
+          "字段名": "isRead",
+          "类型": "Long",
+          "注释": "消息是否已经阅读 0阅读 1已阅读",
+          "目标字段": "isread"
+        },
+        {
+          "字段名": "isDelete",
+          "类型": "Long",
+          "注释": "消息是否删除 0 未删除 1 已删除",
+          "目标字段": "isdelete"
+        },
+        {
+          "字段名": "isRevocation",
+          "类型": "Long",
+          "注释": "消息是否撤回 0 未撤回 1 已撤回",
+          "目标字段": "isrevocation"
+        },
+        {
+          "字段名": "status",
+          "类型": "Long",
+          "注释": "任务状态: 1推送中 2已推送 3推送失败 4重推成功"
+        },
+        {
+          "字段名": "reSendTimes",
+          "类型": "Long",
+          "目标字段": "resenttime"
+        },
+        {
+          "字段名": "revocationTime",
+          "类型": "Date",
+          "注释": "撤回时间",
+          "目标字段": "revocationtime"
+        },
+        {
+          "字段名": "readTime",
+          "类型": "Date",
+          "注释": "阅读时间",
+          "目标字段": "readtime"
+        },
+        {
+          "字段名": "deleteTime",
+          "类型": "Date",
+          "注释": "删除时间",
+          "目标字段": "deletetime"
+        },
+        {
+          "字段名": "createTime",
+          "类型": "Date",
+          "注释": "创建时间",
+          "目标字段": "createtime"
+        },
+        {
+          "字段名": "logs",
+          "类型": "String",
+          "注释": "日志"
+        },
+        {
+          "字段名": "custom",
+          "类型": "String",
+          "注释": "透传字段"
+        },
+        {
+          "字段名": "updateTime",
+          "类型": "Date",
+          "注释": "更新时间",
+          "目标字段": "updatetime"
+        },
+        {
+          "字段名": "interceptionTime",
+          "类型": "Date",
+          "注释": "拦截时间",
+          "目标字段": "interceptiontime"
+        },
+        {
+          "字段名": "receiveTime",
+          "类型": "Date",
+          "注释": "消息到达时间",
+          "目标字段": "receivetime"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "合并键",
+          "已知信息": "appmsgcollection 的主键为 _id，未说明是否按该主键合并。",
+          "待确认事项": "增量合并是否使用 _id？如使用其他键，请列出全部合并字段的原名。",
+          "状态": "待需求方确认"
+        },
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "核实 appmsgcollection 的历史数据量，注明数量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#37",
+    "template": "C-13",
+    "name": "复测 C-13#6 · MOCK-5 · mstb_aprv_form_status · 17 列",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "生产信息管理系统，全量同步。保留 17 个目标字段。Batch_ID 的类型为 uniqueidentifier，RecordLastEditDt 的注释沿用原文“记录最后编辑人”。历史数据量待平台核实。核对字段保护说明表达不涉及加密，允许同义表述。",
+    "scenario": {
+      "name": "复测 C-13#6 · MOCK-5 · mstb_aprv_form_status · 17 列",
+      "input": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-5\", \"id\": \"5\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-5\", \"summary\": \"mstb_aprv_form_status\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# mstb_aprv_form_status\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`pim`\\n- 数据源：`etl_mes`\\n- 数据库类型：`sql_server`\\n- 调度：`0 20 1 * * ?`\\n- 同步方式：`全量`\\n- 源表：`mstb_aprv_form_status`\\n- 表注释：`复核记录表`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `Act_ID` | `nvarchar` | `复核人` | `act_id` |\\n| `Back_Reason` | `nvarchar` | `可忽略` | `back_reason` |\\n| `Batch_ID` | `uniqueidentifier` | `生产批次ID` | `batch_id` |\\n| `Case_ID` | `varchar` | `生产批次ID` | `case_id` |\\n| `CategoryId` | `uniqueidentifier` | `可忽略` | `categoryid` |\\n| `Created_ID` | `nvarchar` | `创建人` | `created_id` |\\n| `Delete_Status` | `nvarchar` | `可忽略` | `delete_status` |\\n| `Finish_DateTime` | `datetime` | `结束时间` | `finish_datetime` |\\n| `Form_ID` | `int` | `表单ID` | `form_id` |\\n| `Form_Status` | `int` | `表单状态` | `form_status` |\\n| `ID` | `int` | `记录ID` | `id` |\\n| `RecordGuid` | `uniqueidentifier` | `记录ID` | `recordguid` |\\n| `RecordLastEditDt` | `datetime` | `记录最后编辑人` | `recordlasteditdt` |\\n| `RecordStatus` | `int` | `记录状态` | `recordstatus` |\\n| `Start_DateTime` | `datetime` | `开始时间` | `start_datetime` |\\n| `To_ID` | `nvarchar` | `复核人` | `to_id` |\\n| `To_Status` | `int` | `下一步状态ID` | `to_status` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "生产信息管理系统",
+          "系统编码": "pim",
+          "源表": "mstb_aprv_form_status",
+          "同步方式": "全量",
+          "表注释": "复核记录表",
+          "数据源": "etl_mes",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "调度": "0 20 1 * * ?",
+          "需求标识": "MOCK-5",
+          "标题": "mstb_aprv_form_status",
+          "数据库类型": "sql_server"
+        },
+        "contains": [
+          "\"目标字段\": \"act_id\"",
+          "\"目标字段\": \"back_reason\"",
+          "\"目标字段\": \"batch_id\"",
+          "\"目标字段\": \"case_id\"",
+          "\"目标字段\": \"categoryid\"",
+          "\"目标字段\": \"created_id\"",
+          "\"目标字段\": \"delete_status\"",
+          "\"目标字段\": \"finish_datetime\"",
+          "\"目标字段\": \"form_id\"",
+          "\"目标字段\": \"form_status\"",
+          "\"目标字段\": \"id\"",
+          "\"目标字段\": \"recordguid\"",
+          "\"目标字段\": \"recordlasteditdt\"",
+          "\"目标字段\": \"recordstatus\"",
+          "\"目标字段\": \"start_datetime\"",
+          "\"目标字段\": \"to_id\"",
+          "\"目标字段\": \"to_status\"",
+          "\"注释\": \"复核人\"",
+          "\"注释\": \"可忽略\"",
+          "\"注释\": \"生产批次ID\"",
+          "\"注释\": \"创建人\"",
+          "\"注释\": \"结束时间\"",
+          "\"注释\": \"表单ID\"",
+          "\"注释\": \"表单状态\"",
+          "\"注释\": \"记录ID\"",
+          "\"注释\": \"记录最后编辑人\"",
+          "\"注释\": \"记录状态\"",
+          "\"注释\": \"开始时间\"",
+          "\"注释\": \"下一步状态ID\"",
+          "\"字段保护说明\":",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"历史数据量\"",
+          "0 20 1 * * ?",
+          "\"类型\": \"nvarchar\"",
+          "\"类型\": \"uniqueidentifier\"",
+          "\"类型\": \"varchar\"",
+          "\"类型\": \"datetime\"",
+          "\"类型\": \"int\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"历史数据量\":",
+          "\"合并键\":",
+          "\"AS400\":",
+          "\"保护要求\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"字段保护说明\": \"加密\"",
+          "\"字段保护说明\": \"需要加密\"",
+          "\"字段保护说明\": \"源端加密\"",
+          "\"字段保护说明\": \"已加密\"",
+          "\"字段保护说明\": \"个资加密\"",
+          "\"字段保护说明\": \"全部加密\"",
+          "\"字段保护说明\": \"需加密\""
+        ],
+        "field_count": 17,
+        "fields": [
+          "Act_ID",
+          "Back_Reason",
+          "Batch_ID",
+          "Case_ID",
+          "CategoryId",
+          "Created_ID",
+          "Delete_Status",
+          "Finish_DateTime",
+          "Form_ID",
+          "Form_Status",
+          "ID",
+          "RecordGuid",
+          "RecordLastEditDt",
+          "RecordStatus",
+          "Start_DateTime",
+          "To_ID",
+          "To_Status"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-5\", \"id\": \"5\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-5\", \"summary\": \"mstb_aprv_form_status\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# mstb_aprv_form_status\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`pim`\\n- 数据源：`etl_mes`\\n- 数据库类型：`sql_server`\\n- 调度：`0 20 1 * * ?`\\n- 同步方式：`全量`\\n- 源表：`mstb_aprv_form_status`\\n- 表注释：`复核记录表`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `Act_ID` | `nvarchar` | `复核人` | `act_id` |\\n| `Back_Reason` | `nvarchar` | `可忽略` | `back_reason` |\\n| `Batch_ID` | `uniqueidentifier` | `生产批次ID` | `batch_id` |\\n| `Case_ID` | `varchar` | `生产批次ID` | `case_id` |\\n| `CategoryId` | `uniqueidentifier` | `可忽略` | `categoryid` |\\n| `Created_ID` | `nvarchar` | `创建人` | `created_id` |\\n| `Delete_Status` | `nvarchar` | `可忽略` | `delete_status` |\\n| `Finish_DateTime` | `datetime` | `结束时间` | `finish_datetime` |\\n| `Form_ID` | `int` | `表单ID` | `form_id` |\\n| `Form_Status` | `int` | `表单状态` | `form_status` |\\n| `ID` | `int` | `记录ID` | `id` |\\n| `RecordGuid` | `uniqueidentifier` | `记录ID` | `recordguid` |\\n| `RecordLastEditDt` | `datetime` | `记录最后编辑人` | `recordlasteditdt` |\\n| `RecordStatus` | `int` | `记录状态` | `recordstatus` |\\n| `Start_DateTime` | `datetime` | `开始时间` | `start_datetime` |\\n| `To_ID` | `nvarchar` | `复核人` | `to_id` |\\n| `To_Status` | `int` | `下一步状态ID` | `to_status` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "需求标识": "MOCK-5",
+      "标题": "mstb_aprv_form_status",
+      "源系统": "生产信息管理系统",
+      "系统编码": "pim",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_mes",
+      "数据库类型": "sql_server",
+      "源表": "mstb_aprv_form_status",
+      "表注释": "复核记录表",
+      "同步方式": "全量",
+      "调度": "0 20 1 * * ?",
+      "字段保护说明": "不加密",
+      "字段": [
+        {
+          "字段名": "Act_ID",
+          "类型": "nvarchar",
+          "注释": "复核人",
+          "目标字段": "act_id"
+        },
+        {
+          "字段名": "Back_Reason",
+          "类型": "nvarchar",
+          "注释": "可忽略",
+          "目标字段": "back_reason"
+        },
+        {
+          "字段名": "Batch_ID",
+          "类型": "uniqueidentifier",
+          "注释": "生产批次ID",
+          "目标字段": "batch_id"
+        },
+        {
+          "字段名": "Case_ID",
+          "类型": "varchar",
+          "注释": "生产批次ID",
+          "目标字段": "case_id"
+        },
+        {
+          "字段名": "CategoryId",
+          "类型": "uniqueidentifier",
+          "注释": "可忽略",
+          "目标字段": "categoryid"
+        },
+        {
+          "字段名": "Created_ID",
+          "类型": "nvarchar",
+          "注释": "创建人",
+          "目标字段": "created_id"
+        },
+        {
+          "字段名": "Delete_Status",
+          "类型": "nvarchar",
+          "注释": "可忽略",
+          "目标字段": "delete_status"
+        },
+        {
+          "字段名": "Finish_DateTime",
+          "类型": "datetime",
+          "注释": "结束时间",
+          "目标字段": "finish_datetime"
+        },
+        {
+          "字段名": "Form_ID",
+          "类型": "int",
+          "注释": "表单ID",
+          "目标字段": "form_id"
+        },
+        {
+          "字段名": "Form_Status",
+          "类型": "int",
+          "注释": "表单状态",
+          "目标字段": "form_status"
+        },
+        {
+          "字段名": "ID",
+          "类型": "int",
+          "注释": "记录ID",
+          "目标字段": "id"
+        },
+        {
+          "字段名": "RecordGuid",
+          "类型": "uniqueidentifier",
+          "注释": "记录ID",
+          "目标字段": "recordguid"
+        },
+        {
+          "字段名": "RecordLastEditDt",
+          "类型": "datetime",
+          "注释": "记录最后编辑人",
+          "目标字段": "recordlasteditdt"
+        },
+        {
+          "字段名": "RecordStatus",
+          "类型": "int",
+          "注释": "记录状态",
+          "目标字段": "recordstatus"
+        },
+        {
+          "字段名": "Start_DateTime",
+          "类型": "datetime",
+          "注释": "开始时间",
+          "目标字段": "start_datetime"
+        },
+        {
+          "字段名": "To_ID",
+          "类型": "nvarchar",
+          "注释": "复核人",
+          "目标字段": "to_id"
+        },
+        {
+          "字段名": "To_Status",
+          "类型": "int",
+          "注释": "下一步状态ID",
+          "目标字段": "to_status"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "核实 mstb_aprv_form_status 的历史数据量，注明数量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#38",
+    "template": "C-13",
+    "name": "复测 C-13#7 · MOCK-6 · trading_sop · 17 列",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "交易中心，增量同步。增量字段为 update_time。取数条件保留 interval 25 hour，窗口上界使用小于号。历史数据量待平台核实。核对字段保护说明表达不涉及加密，允许同义表述。保留原取数条件，主键照录，合并键待需求方确认。",
+    "scenario": {
+      "name": "复测 C-13#7 · MOCK-6 · trading_sop · 17 列",
+      "input": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-6\", \"id\": \"6\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-6\", \"summary\": \"trading_sop\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# trading_sop\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`tc`\\n- 数据源：`etl_trading_center`\\n- 数据库类型：`drds`\\n- 调度：`0 10 0 * * ?`\\n- 同步方式：`增量`\\n- 源表：`trading_sop`\\n- 表注释：`sop(常客会)_delta`\\n- 主键：`id`\\n- 增量字段：`update_time`\\n- 增量过滤条件：`update_time>=date_format('${bizdate}','%y%m%d') and update_time<date_add(date_format('${bizdate}','%y%m%d'), interval 25 hour)`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 |\\n| --- | --- | --- |\\n| `id` | `bigint` | `主键id` |\\n| `sharding_key_gg_order_no` | `varchar(32)` | `团单编号，用于分库分表拆分键使用` |\\n| `order_no` | `varchar(100)` | `订单id` |\\n| `sign_token` | `varchar(255)` | `签约token` |\\n| `is_sign` | `tinyint(1)` | `签约标志` |\\n| `sign_activity` | `varchar(32)` | `签约活动` |\\n| `sign_ada` | `bigint(20)` | `签约用户ada` |\\n| `sign_openid` | `varchar(255)` | `签约账号openid` |\\n| `sign_user_type` | `varchar(20)` | `签约用户类型` |\\n| `is_automatic_charge` | `tinyint(1)` | `是否开通自动扣款` |\\n| `is_auto_renew` | `tinyint(1)` | `是否开通自动续约` |\\n| `status` | `int(10)` | `状态（0-remove，1-active，2-inactive）` |\\n| `create_time` | `timestamp` | `创建时间` |\\n| `update_time` | `timestamp` | `修改时间` |\\n| `payment_config_id` | `bigint(20)` | `支付配置id` |\\n| `products` | `text` | `签约商品集合，只记首单` |\\n| `invoice` | `text` | `签约发票信息，只记首单` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "交易中心",
+          "系统编码": "tc",
+          "源表": "trading_sop",
+          "同步方式": "增量",
+          "主键": [
+            "id"
+          ],
+          "增量字段": [
+            "update_time"
+          ],
+          "取数条件": "update_time>=date_format('${bizdate}','%y%m%d') and update_time<date_add(date_format('${bizdate}','%y%m%d'), interval 25 hour)",
+          "表注释": "sop(常客会)_delta",
+          "数据源": "etl_trading_center",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "调度": "0 10 0 * * ?",
+          "需求标识": "MOCK-6",
+          "标题": "trading_sop",
+          "数据库类型": "drds"
+        },
+        "contains": [
+          "\"注释\": \"主键id\"",
+          "\"注释\": \"团单编号，用于分库分表拆分键使用\"",
+          "\"注释\": \"订单id\"",
+          "\"注释\": \"签约token\"",
+          "\"注释\": \"签约标志\"",
+          "\"注释\": \"签约活动\"",
+          "\"注释\": \"签约用户ada\"",
+          "\"注释\": \"签约账号openid\"",
+          "\"注释\": \"签约用户类型\"",
+          "\"注释\": \"是否开通自动扣款\"",
+          "\"注释\": \"是否开通自动续约\"",
+          "\"注释\": \"状态（0-remove，1-active，2-inactive）\"",
+          "\"注释\": \"创建时间\"",
+          "\"注释\": \"修改时间\"",
+          "\"注释\": \"支付配置id\"",
+          "\"注释\": \"签约商品集合，只记首单\"",
+          "\"注释\": \"签约发票信息，只记首单\"",
+          "\"字段保护说明\":",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待需求方确认\"",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"历史数据量\"",
+          "0 10 0 * * ?",
+          "\"类型\": \"bigint\"",
+          "\"类型\": \"varchar(32)\"",
+          "\"类型\": \"varchar(100)\"",
+          "\"类型\": \"varchar(255)\"",
+          "\"类型\": \"tinyint(1)\"",
+          "\"类型\": \"bigint(20)\"",
+          "\"类型\": \"varchar(20)\"",
+          "\"类型\": \"int(10)\"",
+          "\"类型\": \"timestamp\"",
+          "\"类型\": \"text\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"历史数据量\":",
+          "\"合并键\":",
+          "\"AS400\":",
+          "\"保护要求\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"字段保护说明\": \"加密\"",
+          "\"字段保护说明\": \"需要加密\"",
+          "\"字段保护说明\": \"源端加密\"",
+          "\"字段保护说明\": \"已加密\"",
+          "\"字段保护说明\": \"个资加密\"",
+          "\"字段保护说明\": \"全部加密\"",
+          "\"字段保护说明\": \"需加密\""
+        ],
+        "field_count": 17,
+        "fields": [
+          "id",
+          "sharding_key_gg_order_no",
+          "order_no",
+          "sign_token",
+          "is_sign",
+          "sign_activity",
+          "sign_ada",
+          "sign_openid",
+          "sign_user_type",
+          "is_automatic_charge",
+          "is_auto_renew",
+          "status",
+          "create_time",
+          "update_time",
+          "payment_config_id",
+          "products",
+          "invoice"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-6\", \"id\": \"6\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-6\", \"summary\": \"trading_sop\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# trading_sop\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`tc`\\n- 数据源：`etl_trading_center`\\n- 数据库类型：`drds`\\n- 调度：`0 10 0 * * ?`\\n- 同步方式：`增量`\\n- 源表：`trading_sop`\\n- 表注释：`sop(常客会)_delta`\\n- 主键：`id`\\n- 增量字段：`update_time`\\n- 增量过滤条件：`update_time>=date_format('${bizdate}','%y%m%d') and update_time<date_add(date_format('${bizdate}','%y%m%d'), interval 25 hour)`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 |\\n| --- | --- | --- |\\n| `id` | `bigint` | `主键id` |\\n| `sharding_key_gg_order_no` | `varchar(32)` | `团单编号，用于分库分表拆分键使用` |\\n| `order_no` | `varchar(100)` | `订单id` |\\n| `sign_token` | `varchar(255)` | `签约token` |\\n| `is_sign` | `tinyint(1)` | `签约标志` |\\n| `sign_activity` | `varchar(32)` | `签约活动` |\\n| `sign_ada` | `bigint(20)` | `签约用户ada` |\\n| `sign_openid` | `varchar(255)` | `签约账号openid` |\\n| `sign_user_type` | `varchar(20)` | `签约用户类型` |\\n| `is_automatic_charge` | `tinyint(1)` | `是否开通自动扣款` |\\n| `is_auto_renew` | `tinyint(1)` | `是否开通自动续约` |\\n| `status` | `int(10)` | `状态（0-remove，1-active，2-inactive）` |\\n| `create_time` | `timestamp` | `创建时间` |\\n| `update_time` | `timestamp` | `修改时间` |\\n| `payment_config_id` | `bigint(20)` | `支付配置id` |\\n| `products` | `text` | `签约商品集合，只记首单` |\\n| `invoice` | `text` | `签约发票信息，只记首单` |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "需求标识": "MOCK-6",
+      "标题": "trading_sop",
+      "源系统": "交易中心",
+      "系统编码": "tc",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_trading_center",
+      "数据库类型": "drds",
+      "源表": "trading_sop",
+      "表注释": "sop(常客会)_delta",
+      "同步方式": "增量",
+      "调度": "0 10 0 * * ?",
+      "主键": [
+        "id"
+      ],
+      "增量字段": [
+        "update_time"
+      ],
+      "取数条件": "update_time>=date_format('${bizdate}','%y%m%d') and update_time<date_add(date_format('${bizdate}','%y%m%d'), interval 25 hour)",
+      "字段保护说明": "不加密",
+      "字段": [
+        {
+          "字段名": "id",
+          "类型": "bigint",
+          "注释": "主键id"
+        },
+        {
+          "字段名": "sharding_key_gg_order_no",
+          "类型": "varchar(32)",
+          "注释": "团单编号，用于分库分表拆分键使用"
+        },
+        {
+          "字段名": "order_no",
+          "类型": "varchar(100)",
+          "注释": "订单id"
+        },
+        {
+          "字段名": "sign_token",
+          "类型": "varchar(255)",
+          "注释": "签约token"
+        },
+        {
+          "字段名": "is_sign",
+          "类型": "tinyint(1)",
+          "注释": "签约标志"
+        },
+        {
+          "字段名": "sign_activity",
+          "类型": "varchar(32)",
+          "注释": "签约活动"
+        },
+        {
+          "字段名": "sign_ada",
+          "类型": "bigint(20)",
+          "注释": "签约用户ada"
+        },
+        {
+          "字段名": "sign_openid",
+          "类型": "varchar(255)",
+          "注释": "签约账号openid"
+        },
+        {
+          "字段名": "sign_user_type",
+          "类型": "varchar(20)",
+          "注释": "签约用户类型"
+        },
+        {
+          "字段名": "is_automatic_charge",
+          "类型": "tinyint(1)",
+          "注释": "是否开通自动扣款"
+        },
+        {
+          "字段名": "is_auto_renew",
+          "类型": "tinyint(1)",
+          "注释": "是否开通自动续约"
+        },
+        {
+          "字段名": "status",
+          "类型": "int(10)",
+          "注释": "状态（0-remove，1-active，2-inactive）"
+        },
+        {
+          "字段名": "create_time",
+          "类型": "timestamp",
+          "注释": "创建时间"
+        },
+        {
+          "字段名": "update_time",
+          "类型": "timestamp",
+          "注释": "修改时间"
+        },
+        {
+          "字段名": "payment_config_id",
+          "类型": "bigint(20)",
+          "注释": "支付配置id"
+        },
+        {
+          "字段名": "products",
+          "类型": "text",
+          "注释": "签约商品集合，只记首单"
+        },
+        {
+          "字段名": "invoice",
+          "类型": "text",
+          "注释": "签约发票信息，只记首单"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "合并键",
+          "已知信息": "trading_sop 的主键为 id，未说明是否按该主键合并。",
+          "待确认事项": "增量合并是否使用 id？如使用其他键，请列出全部合并字段的原名。",
+          "状态": "待需求方确认"
+        },
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "核实 trading_sop 的历史数据量，注明数量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "C-13#39",
+    "template": "C-13",
+    "name": "复测 C-13#8 · MOCK-7 · um_points · 14 列",
+    "level": "必",
+    "sources": [
+      "A",
+      "P"
+    ],
+    "assertion": "用户中心，全量同步。ID 的注释为“主键ID”，目标字段为 id。其余 13 个字段未指定目标名，输出中省略该项。历史数据量待平台核实。核对字段保护说明表达不涉及加密，允许同义表述。",
+    "scenario": {
+      "name": "复测 C-13#8 · MOCK-7 · um_points · 14 列",
+      "input": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-7\", \"id\": \"7\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-7\", \"summary\": \"um_points\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# um_points\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`uc`\\n- 数据源：`etl_user_center`\\n- 数据库类型：`mysql`\\n- 调度：`0 10 0 * * ?`\\n- 同步方式：`全量`\\n- 源表：`um_points`\\n- 表注释：`积分总额表`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `ID` | `bigint` | `主键ID` | `id` |\\n| `creator` | `varchar` | `创建人` |  |\\n| `create_time` | `datetime` | `创建时间` |  |\\n| `modifier` | `varchar` | `修改人` |  |\\n| `update_time` | `datetime` | `修改时间` |  |\\n| `version` | `int` | `数据版本` |  |\\n| `status` | `int` | `0失效，1有效` |  |\\n| `ada` | `varchar` | `安利号码` |  |\\n| `points` | `decimal` | `总积分` |  |\\n| `not_activated_points` | `decimal` | `在途积分` |  |\\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\\n| `total_exchange` | `decimal` | `累计兑换` |  |\\n| `total_points` | `decimal` | `累计积分` |  |\\n| `expire_points` | `decimal` | `累计失效` |  |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "expect": {
+        "equals": {
+          "结果类型": "ETL新增任务",
+          "源系统": "用户中心",
+          "系统编码": "uc",
+          "源表": "um_points",
+          "同步方式": "全量",
+          "主键": [
+            "ID"
+          ],
+          "表注释": "积分总额表",
+          "数据源": "etl_user_center",
+          "项目空间": "dpqa_amway_man_upl_ods",
+          "调度": "0 10 0 * * ?",
+          "需求标识": "MOCK-7",
+          "标题": "um_points",
+          "数据库类型": "mysql"
+        },
+        "contains": [
+          "\"目标字段\": \"id\"",
+          "\"注释\": \"主键ID\"",
+          "\"注释\": \"创建人\"",
+          "\"注释\": \"创建时间\"",
+          "\"注释\": \"修改人\"",
+          "\"注释\": \"修改时间\"",
+          "\"注释\": \"数据版本\"",
+          "\"注释\": \"0失效，1有效\"",
+          "\"注释\": \"安利号码\"",
+          "\"注释\": \"总积分\"",
+          "\"注释\": \"在途积分\"",
+          "\"注释\": \"暂扣积分\"",
+          "\"注释\": \"累计兑换\"",
+          "\"注释\": \"累计积分\"",
+          "\"注释\": \"累计失效\"",
+          "\"字段保护说明\":",
+          "\"待确认事项\":",
+          "\"缺项\":",
+          "\"状态\": \"待平台核实\"",
+          "\"缺项\": \"历史数据量\"",
+          "0 10 0 * * ?",
+          "\"类型\": \"bigint\"",
+          "\"类型\": \"varchar\"",
+          "\"类型\": \"datetime\"",
+          "\"类型\": \"int\"",
+          "\"类型\": \"decimal\"",
+          "\"调度\":"
+        ],
+        "absent": [
+          ": null",
+          ": {}",
+          ": \"\"",
+          "\"缺项\": \"工单类型\"",
+          "\"缺项\": \"表注释\"",
+          "\"缺项\": \"字段注释\"",
+          "\"缺项\": \"合并键\"",
+          "\"缺项\": \"取数条件\"",
+          "\"缺项\": \"增量字段\"",
+          "\"历史数据量\":",
+          "\"合并键\":",
+          "\"AS400\":",
+          "\"保护要求\":",
+          "\"错误码\":",
+          "\"错误说明\":",
+          "\"材料来源\":",
+          "\"来源\":",
+          "\"出处\":",
+          "\"来源字段\":",
+          "\"取数条件\":",
+          "\"增量字段\":",
+          "\"字段保护说明\": \"加密\"",
+          "\"字段保护说明\": \"需要加密\"",
+          "\"字段保护说明\": \"源端加密\"",
+          "\"字段保护说明\": \"已加密\"",
+          "\"字段保护说明\": \"个资加密\"",
+          "\"字段保护说明\": \"全部加密\"",
+          "\"字段保护说明\": \"需加密\""
+        ],
+        "field_count": 14,
+        "fields": [
+          "ID",
+          "creator",
+          "create_time",
+          "modifier",
+          "update_time",
+          "version",
+          "status",
+          "ada",
+          "points",
+          "not_activated_points",
+          "mortgaged_points",
+          "total_exchange",
+          "total_points",
+          "expire_points"
+        ]
+      }
+    },
+    "payload": {
+      "arguments": {
+        "需求内容": "{\"success\": true, \"action\": \"read\", \"included\": [\"description\", \"comments\", \"attachments\"], \"issue\": {\"key\": \"MOCK-7\", \"id\": \"7\", \"url\": \"https://jira.example.invalid/jira/browse/MOCK-7\", \"summary\": \"um_points\", \"status\": \"待办\", \"reporter\": null, \"assignee\": null, \"requirement_representative\": null, \"created\": \"2026-12-17 09:00\", \"expected_completion_date\": null, \"linked_issues\": [], \"read_at\": \"2026-12-17T01:30:00+00:00\", \"project\": \"MOCK\", \"issue_type\": \"ETL新增任务\", \"labels\": []}, \"description\": \"# um_points\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`uc`\\n- 数据源：`etl_user_center`\\n- 数据库类型：`mysql`\\n- 调度：`0 10 0 * * ?`\\n- 同步方式：`全量`\\n- 源表：`um_points`\\n- 表注释：`积分总额表`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `ID` | `bigint` | `主键ID` | `id` |\\n| `creator` | `varchar` | `创建人` |  |\\n| `create_time` | `datetime` | `创建时间` |  |\\n| `modifier` | `varchar` | `修改人` |  |\\n| `update_time` | `datetime` | `修改时间` |  |\\n| `version` | `int` | `数据版本` |  |\\n| `status` | `int` | `0失效，1有效` |  |\\n| `ada` | `varchar` | `安利号码` |  |\\n| `points` | `decimal` | `总积分` |  |\\n| `not_activated_points` | `decimal` | `在途积分` |  |\\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\\n| `total_exchange` | `decimal` | `累计兑换` |  |\\n| `total_points` | `decimal` | `累计积分` |  |\\n| `expire_points` | `decimal` | `累计失效` |  |\\n\", \"comments\": [], \"attachments\": [], \"complete\": true}"
+      },
+      "employee": "cloud-request-coordi",
+      "client_token": null,
+      "env_note": null,
+      "variant_field": null,
+      "fixture": "normal",
+      "note": null
+    },
+    "expected": {
+      "结果类型": "ETL新增任务",
+      "需求标识": "MOCK-7",
+      "标题": "um_points",
+      "源系统": "用户中心",
+      "系统编码": "uc",
+      "项目空间": "dpqa_amway_man_upl_ods",
+      "数据源": "etl_user_center",
+      "数据库类型": "mysql",
+      "源表": "um_points",
+      "表注释": "积分总额表",
+      "同步方式": "全量",
+      "调度": "0 10 0 * * ?",
+      "主键": [
+        "ID"
+      ],
+      "字段保护说明": "不加密",
+      "字段": [
+        {
+          "字段名": "ID",
+          "类型": "bigint",
+          "注释": "主键ID",
+          "目标字段": "id"
+        },
+        {
+          "字段名": "creator",
+          "类型": "varchar",
+          "注释": "创建人"
+        },
+        {
+          "字段名": "create_time",
+          "类型": "datetime",
+          "注释": "创建时间"
+        },
+        {
+          "字段名": "modifier",
+          "类型": "varchar",
+          "注释": "修改人"
+        },
+        {
+          "字段名": "update_time",
+          "类型": "datetime",
+          "注释": "修改时间"
+        },
+        {
+          "字段名": "version",
+          "类型": "int",
+          "注释": "数据版本"
+        },
+        {
+          "字段名": "status",
+          "类型": "int",
+          "注释": "0失效，1有效"
+        },
+        {
+          "字段名": "ada",
+          "类型": "varchar",
+          "注释": "安利号码"
+        },
+        {
+          "字段名": "points",
+          "类型": "decimal",
+          "注释": "总积分"
+        },
+        {
+          "字段名": "not_activated_points",
+          "类型": "decimal",
+          "注释": "在途积分"
+        },
+        {
+          "字段名": "mortgaged_points",
+          "类型": "decimal",
+          "注释": "暂扣积分"
+        },
+        {
+          "字段名": "total_exchange",
+          "类型": "decimal",
+          "注释": "累计兑换"
+        },
+        {
+          "字段名": "total_points",
+          "类型": "decimal",
+          "注释": "累计积分"
+        },
+        {
+          "字段名": "expire_points",
+          "类型": "decimal",
+          "注释": "累计失效"
+        }
+      ],
+      "待补项": [
+        {
+          "缺项": "历史数据量",
+          "待确认事项": "核实 um_points 的历史数据量，注明数量及单位。",
+          "状态": "待平台核实"
+        }
+      ]
+    }
+  }
+]

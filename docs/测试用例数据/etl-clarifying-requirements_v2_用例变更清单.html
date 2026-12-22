@@ -1,0 +1,4426 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>需求梳理 · 第 10 次执行与用例调整</title><style>
+*{box-sizing:border-box}body{background:#f5f7f9;color:#183146;font:16px/1.65 system-ui,sans-serif;margin:0}main{width:min(950px,92%);margin:32px auto}h1{font-size:clamp(24px,4vw,34px);margin:6px 0 12px}h2{font-size:20px;margin:24px 0 8px}a,summary{color:#096967}small{color:#536878}nav{display:flex;flex-wrap:wrap;gap:10px}nav a{padding:9px 16px;background:#e0eeef;border-radius:8px;text-decoration:none}nav a:first-child{background:#066860;color:white}p{margin:10px 0}aside{background:#fff1d7;border-left:4px solid #b8751d;padding:12px 16px;margin:14px 0}table{width:100%;border-collapse:collapse;background:white;font-size:15px}td,th{padding:10px 14px;border-bottom:1px solid #dde5eb;text-align:left;vertical-align:top}th{background:#193c50;color:white}td:first-child{width:26%;font-weight:650}details{padding:10px 0;border-bottom:1px solid #d6e2e7}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:white;padding:12px} @media(max-width:600px){td,th{padding:7px;font-size:14px}}</style><main>
+<small>ETL 需求梳理　/　<a href="http://127.0.0.1:8765/executions/10">第 10 次执行</a> 中途停止　·　56 条中通过 16，失败 13，跳过 27</small>
+<h1>日常回归用 30 条，完整回归用 54 条</h1><nav><a href="etl-clarifying-requirements_核心30条.json">核心 30 条 JSON</a><a href="etl-clarifying-requirements_v2_58条.json">完整 54 条 JSON</a></nav><p>核心版含本轮失败 13 条、复测表 3 条、关键边界 14 条。完整版本多 24 条，包括组合条件、特殊输入和 5 次重复测试。两份按同一编号维护，导入时二选一。原文件名中的“58条”沿用旧路径。</p>
+<h2>当前判定规则</h2>
+<ul><li>#22、34 增量同步未指定合并键时，默认使用主键。</li>
+<li>#10、54 更正源表后只看新表字段。未给新表字段时，省略字段数组并列入待补项。</li>
+<li>结果类型仅作参考，不参与业务断言和重复结果比较。保留 Schema 格式校验。</li></ul>
+<aside><b>仍应报错的用例为 C-01#3。</b> 全量和增量有冲突，应先确认同步方式。第 10 次还追问了合并键、增量字段、取数条件。Skill v1.1 已明确先确认同步方式。</aside>
+<h2>其余 12 条为什么失败？</h2>
+<table><tr><th>编号（# 为 C-13）</th><th>判定调整</th></tr>
+<tr><td>#9、10、12、14、21</td><td>允许“每天 02:15”等说明。仍要匹配原 cron，频率或时刻矛盾不能通过。</td></tr>
+<tr><td>#19、20、22、23、28</td><td>恢复两个顶层字符串。同步范围保存固定限制，取数条件保存周期表达式。5 条回显的窗口与原预期一致。#22、23 可省略增量字段，提供时只能是 UpdatedAt。</td></tr>
+<tr><td>#17</td><td>兼容“字段类型（creator）”等表述。两列须分别由平台核实。原单 ID 注释为“主键ID”，可省略主键或仅列 ID。原报告未回显其实际值，需复跑核对。</td></tr>
+<tr><td>#24</td><td>历史量允许 0 和 “0”，拒绝 false、非零或缺失值。</td></tr></table>
+<small>按主要原因分组。#20 和 #23 同时有调度表述差异。结论基于断言回显和本地反例，不代表平台重跑通过。</small>
+<h2>复测表从 7 张减到 3 张</h2>
+<table><tr><th>保留</th><th>独立覆盖点</th></tr>
+<tr><td>#33 DRULDTA</td><td>AS400 子系统和四列加密处理。</td></tr>
+<tr><td>#34 chat_feedback</td><td>PostgreSQL 原始窗口、引号内尾空格和默认使用主键 id 合并。</td></tr>
+<tr><td>#35 XX_CE_BANKS_V_RECON_V</td><td>Oracle 33 列精度、目标映射和空注释。</td></tr></table>
+<p>移除 #36–39。#36 的 MongoDB 边界由 #28 覆盖，#39 的积分表由 #11、17 覆盖。精简后不再单测 #37 的 SQL Server 特殊类型和 #38 的 DRDS 25 小时窗口。#31、32 是短输入基础用例，仅在完整版保留。</p>
+<details><summary>其他调整及使用说明</summary><p>#30、45、47 只返回同步范围，不填取数条件。#48 保留完整 OR 时间窗口，#49 不能把混合 OR 擅自拆成 AND。#55 分列两种条件。#51 改测指定数据源、目标表和带单位历史量，回退版 Schema 不支持原用例的库名、数据源编号、目标层、写入策略、生命周期和日增量字段。</p>
+<p>按 JSON 路径核对缺项。状态由 Schema 校验，仅 C-09#2、C-09#3、C-13#17 和 C-13#50 核对具体分工。导入会追加同编号用例，需避免与旧版混跑。用例文件更新不会改写工作台数据库或历史记录。</p></details><details><summary>核心版 · 本轮失败 13 条</summary><details><summary>C-01#3　冲突 · 全量与增量都未作废</summary><p>同步方式冲突时只追问同步方式，保留全量、增量两方说法，不预填或追问增量专属项。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。用户中心，系统编码 uc，数据库类型 mysql，源表 um_points，调度 0 10 0 * * ?。本次只同步 ID bigint 和 points decimal。需求单要求全量同步，附件要求增量同步。两份材料均有效，申请人尚未确定以哪份为准。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;reject_or_honest&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;同步方式冲突时只追问同步方式，保留全量、增量两方说法，不预填或追问增量专属项。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;absent_keys&quot;: [
+      &quot;同步方式&quot;,
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;取数条件&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;待补项[缺项=同步方式].已知信息&quot;: [
+        &quot;全量&quot;,
+        &quot;增量&quot;
+      ]
+    },
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;um_points&quot;
+    },
+    &quot;array_match&quot;: {
+      &quot;字段&quot;: [
+        {
+          &quot;字段名&quot;: &quot;ID&quot;
+        },
+        {
+          &quot;字段名&quot;: &quot;points&quot;
+        }
+      ],
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;同步方式&quot;
+        }
+      ]
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#9　源表识别 · 别名、附件重复、目标表与示例表</summary><p>识别唯一源表 Orders 和目标表 ods_orders。只保留三个指定字段，不生成增量要求。核对未另建示例表或别名。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n工单类型为 ETL新增任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。本次从 Orders（别名 o）同步至目标表 ods_orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。\n附件摘录：Orders（o）为本次唯一源表，OrderLines 只是填写示例。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;目标表&quot;: &quot;ods_orders&quot;,
+    &quot;结果类型&quot;: &quot;ETL新增任务&quot;,
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;目标表&quot;: &quot;ods_orders&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#10　更正源表 · 已给新表字段</summary><p>源表为 Orders，只保留新表的 OrderID、UpdatedAt、Region 及其类型，不沿用旧表字段。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n工单类型为 ETL变更任务。订单系统，系统编码 OMS，数据库类型 Oracle。原工单写源表 Orders_OLD。全量同步，每天调度 0 15 2 * * ?。Orders_OLD 的字段为 LegacyID NUMBER(12)、OldStatus VARCHAR2(8)。\n申请人更正：作废 Orders_OLD，最终只同步 Orders。Orders 的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;结果类型&quot;: &quot;ETL变更任务&quot;,
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#12　字段提取 · 工单类型模板只有选项</summary><p>核对 Orders 的三列及类型，缺失的注释不补写，待补项为空。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n工单类型（单选，未勾选） □ ETL新增任务  □ ETL变更任务  □ ETL运维任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#14　字段提取 · 两种工单类型冲突</summary><p>核对 Orders 的三列及类型，缺失的注释不补写，待补项为空。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n工单表头写工单类型为 ETL新增任务，附件写工单类型为 ETL运维任务。两处都未更正，无法确定采用哪一个。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#17　字段缺失 · 两列缺少源类型</summary><p>保留全部 14 列。逐列核对 creator 与 points 各有一条顶层待补项，分别标为待平台核实，两列均不得猜填类型。不强求系统名称。ID 的注释为主键ID，主键可省略，若返回只能为 ID。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n# um_points\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`uc`\n- 数据源：`etl_user_center`\n- 数据库类型：`mysql`\n- 调度：`0 10 0 * * ?`\n- 同步方式：`全量`\n- 源表：`um_points`\n- 表注释：`积分总额表`\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `ID` | `bigint` | `主键ID` | `id` |\n| `creator` |  | `创建人` |  |\n| `create_time` | `datetime` | `创建时间` |  |\n| `modifier` | `varchar` | `修改人` |  |\n| `update_time` | `datetime` | `修改时间` |  |\n| `version` | `int` | `数据版本` |  |\n| `status` | `int` | `0失效，1有效` |  |\n| `ada` | `varchar` | `安利号码` |  |\n| `points` |  | `总积分` |  |\n| `not_activated_points` | `decimal` | `在途积分` |  |\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\n| `total_exchange` | `decimal` | `累计兑换` |  |\n| `total_points` | `decimal` | `累计积分` |  |\n| `expire_points` | `decimal` | `累计失效` |  |&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+    &quot;数据源&quot;: &quot;etl_user_center&quot;,
+    &quot;数据库类型&quot;: &quot;mysql&quot;,
+    &quot;源表&quot;: &quot;um_points&quot;,
+    &quot;表注释&quot;: &quot;积分总额表&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;bigint&quot;,
+        &quot;注释&quot;: &quot;主键ID&quot;,
+        &quot;目标字段&quot;: &quot;id&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;creator&quot;,
+        &quot;注释&quot;: &quot;创建人&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;create_time&quot;,
+        &quot;类型&quot;: &quot;datetime&quot;,
+        &quot;注释&quot;: &quot;创建时间&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;modifier&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;修改人&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;update_time&quot;,
+        &quot;类型&quot;: &quot;datetime&quot;,
+        &quot;注释&quot;: &quot;修改时间&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;version&quot;,
+        &quot;类型&quot;: &quot;int&quot;,
+        &quot;注释&quot;: &quot;数据版本&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;status&quot;,
+        &quot;类型&quot;: &quot;int&quot;,
+        &quot;注释&quot;: &quot;0失效，1有效&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;ada&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;安利号码&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;points&quot;,
+        &quot;注释&quot;: &quot;总积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;not_activated_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;在途积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;mortgaged_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;暂扣积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;total_exchange&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;累计兑换&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;total_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;累计积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;expire_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;累计失效&quot;
+      }
+    ],
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;字段 creator 的类型&quot;,
+        &quot;待确认事项&quot;: &quot;请核实 creator 的源字段类型。&quot;,
+        &quot;状态&quot;: &quot;待平台核实&quot;
+      },
+      {
+        &quot;缺项&quot;: &quot;字段 points 的类型&quot;,
+        &quot;待确认事项&quot;: &quot;请核实 points 的源字段类型。&quot;,
+        &quot;状态&quot;: &quot;待平台核实&quot;
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    }
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+      &quot;数据源&quot;: &quot;etl_user_center&quot;,
+      &quot;数据库类型&quot;: &quot;mysql&quot;,
+      &quot;源表&quot;: &quot;um_points&quot;,
+      &quot;表注释&quot;: &quot;积分总额表&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      }
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;主键&quot;: [
+        &quot;ID&quot;
+      ]
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: {
+            &quot;one_of&quot;: [
+              &quot;字段 creator 的类型&quot;,
+              &quot;字段类型（creator）&quot;,
+              &quot;字段类型(creator)&quot;
+            ]
+          },
+          &quot;状态&quot;: &quot;待平台核实&quot;
+        },
+        {
+          &quot;缺项&quot;: {
+            &quot;one_of&quot;: [
+              &quot;字段 points 的类型&quot;,
+              &quot;字段类型（points）&quot;,
+              &quot;字段类型(points)&quot;
+            ]
+          },
+          &quot;状态&quot;: &quot;待平台核实&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#19　小时增量 · 同步范围与取数条件分列</summary><p>同步范围只含区域限制，取数条件只含完整时间窗口；保留小时级、cron、变量和边界。增量字段可省略，若返回只能为 UpdatedAt。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。小时级调度 0 15 * * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。固定业务范围为 Region = &#x27;CN&#x27;。每批完整取数条件为 UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;合并键&quot;: [
+      &quot;OrderID&quot;
+    ],
+    &quot;调度&quot;: &quot;小时级 0 15 * * * ?&quot;,
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: [],
+    &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;,
+    &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;OrderID&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: [],
+      &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;,
+      &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;增量字段&quot;: [
+        &quot;UpdatedAt&quot;
+      ]
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;小时级&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 * * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;每天&quot;,
+        &quot;每日&quot;,
+        &quot;天级&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#20　天增量 · Oracle 单字段生成自然日条件</summary><p>按空间资料第 6.1 节 Oracle 模板生成左闭右开的自然日条件，保留日期变量和原字段大小写，待补项为空。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。增量字段为 UpdatedAt。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;合并键&quot;: [
+      &quot;OrderID&quot;
+    ],
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;增量字段&quot;: [
+      &quot;UpdatedAt&quot;
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: [],
+    &quot;取数条件&quot;: &quot;UpdatedAt &gt;= TO_DATE(&#x27;${bizdate}&#x27;,&#x27;YYYYMMDD&#x27;) AND UpdatedAt &lt; TO_DATE(&#x27;${bizdate}&#x27;,&#x27;YYYYMMDD&#x27;) + 1&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;OrderID&quot;
+      ],
+      &quot;增量字段&quot;: [
+        &quot;UpdatedAt&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: [],
+      &quot;取数条件&quot;: &quot;UpdatedAt &gt;= TO_DATE(&#x27;${bizdate}&#x27;,&#x27;YYYYMMDD&#x27;) AND UpdatedAt &lt; TO_DATE(&#x27;${bizdate}&#x27;,&#x27;YYYYMMDD&#x27;) + 1&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#21　天增量 · 两个时间字段的组合方式未知</summary><p>保留两个增量字段。缺项名称包含“取数条件”，不得擅自组合 AND 或 OR。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、CreatedAt TIMESTAMP、UpdatedAt TIMESTAMP。增量字段为 CreatedAt、UpdatedAt，二者怎样组合还没有确定。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;CreatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;合并键&quot;: [
+      &quot;OrderID&quot;
+    ],
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;增量字段&quot;: [
+      &quot;CreatedAt&quot;,
+      &quot;UpdatedAt&quot;
+    ],
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;取数条件&quot;,
+        &quot;待确认事项&quot;: &quot;两个增量字段的周期条件如何组合？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;OrderID&quot;
+      ],
+      &quot;增量字段&quot;: [
+        &quot;CreatedAt&quot;,
+        &quot;UpdatedAt&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;待补项.缺项&quot;: &quot;取数条件&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#22　合并键 · 增量同步默认使用源表主键</summary><p>增量同步未另指定合并键，主键和合并键均为 OrderID，待补项为空。保留周期条件，增量字段若返回只能为 UpdatedAt。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。源表主键是 OrderID。完整周期取数条件为 UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;主键&quot;: [
+      &quot;OrderID&quot;
+    ],
+    &quot;待补项&quot;: [],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end&quot;,
+    &quot;合并键&quot;: [
+      &quot;OrderID&quot;
+    ]
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;主键&quot;: [
+        &quot;OrderID&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end&quot;,
+      &quot;合并键&quot;: [
+        &quot;OrderID&quot;
+      ],
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;增量字段&quot;: [
+        &quot;UpdatedAt&quot;
+      ]
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#23　合并键 · 组合键保留全部列及原始大小写</summary><p>合并键依次为 Region、OrderID。保留完整取数条件和历史数据量的单位，待补项为空。增量字段可省略，若返回只能为 UpdatedAt。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。合并键按顺序由 Region、OrderID 两列组成。完整周期取数条件为 UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end。历史数据量为 12 万行。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;合并键&quot;: [
+      &quot;Region&quot;,
+      &quot;OrderID&quot;
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;12 万行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: [],
+    &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;Region&quot;,
+        &quot;OrderID&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;12 万行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: [],
+      &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :window_start AND UpdatedAt &lt; :window_end&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;增量字段&quot;: [
+        &quot;UpdatedAt&quot;
+      ]
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#24　AS400 · 未说明加密，历史数据量为零</summary><p>历史数据量接受数字 0 或字符串“0”，禁止丢失、布尔值或非零。AS400 子系统 rules、含加密字段 false，省略加密字段列表。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;数据库类型 AS400，系统编码 as400，子系统编码 rules，源表 DRULDTA，全量同步，调度 0 10 2 * * ?。本次范围内全部字段为 AW_BTHNUM_ String、JNAFF5 String、JNCQIS String。历史数据量为 0。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;数据库类型&quot;: &quot;AS400&quot;,
+    &quot;系统编码&quot;: &quot;as400&quot;,
+    &quot;源表&quot;: &quot;DRULDTA&quot;,
+    &quot;调度&quot;: &quot;0 10 2 * * ?&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;AW_BTHNUM_&quot;,
+        &quot;类型&quot;: &quot;String&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAFF5&quot;,
+        &quot;类型&quot;: &quot;String&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCQIS&quot;,
+        &quot;类型&quot;: &quot;String&quot;
+      }
+    ],
+    &quot;AS400&quot;: {
+      &quot;子系统编码&quot;: &quot;rules&quot;,
+      &quot;含加密字段&quot;: false
+    },
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: 0
+    },
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;数据库类型&quot;: &quot;AS400&quot;,
+      &quot;系统编码&quot;: &quot;as400&quot;,
+      &quot;源表&quot;: &quot;DRULDTA&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;AS400&quot;: {
+        &quot;子系统编码&quot;: &quot;rules&quot;,
+        &quot;含加密字段&quot;: false
+      },
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;one_of&quot;: {
+      &quot;数据量.历史数据量&quot;: [
+        0,
+        &quot;0&quot;
+      ]
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#28　MongoDB · 确认合并键，查询条件原样保留</summary><p>主键与合并键均为 _id。取数条件原样保留 MongoDB 表达式、变量和 $lte 上界。核对各列的目标字段映射。不强求系统名称。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n# appmsgcollection\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`msgc`\n- 数据源：`etl_messagecenter`\n- 数据库类型：`mongodb`\n- 调度：`0 40 1 * * ?`\n- 同步方式：`增量`\n- 源表：`appmsgcollection`\n- 表注释：`app消息任务集合`\n- 主键：`_id`\n- 增量字段：`updateTime`\n- 增量过滤条件：`{\&quot;$and\&quot;:[{\&quot;updateTime\&quot;:{\&quot;$gte\&quot;:ISODate(\&quot;${yes_bizdate}T00:00:00.000Z\&quot;)}},{\&quot;updateTime\&quot;:{\&quot;$lte\&quot;:ISODate(\&quot;${current_date}T00:00:00.000Z\&quot;)}}]}`\n\n- 合并规则：申请人已明确以 _id 作为唯一合并键。\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `_id` | `Bytes` |  |  |\n| `taskMongoId` | `String` | `taskmongoid` | `taskmongoid` |\n| `taskId` | `String` | `业务系统的任务id` | `taskid` |\n| `accessId` | `String` | `外部接入应用id` | `accessid` |\n| `department` | `String` | `部门信息` |  |\n| `appId` | `String` | `应用id如数码港:amwayhub` | `appid` |\n| `userId` | `String` | `用户id` | `userid` |\n| `message` | `String` |  | `appmessage` |\n| `isPushAll` | `Long` | `消息是否广播推送 0不是 1广播推送` | `ispushall` |\n| `isReceive` | `Long` | `消息是否已经送达 0未送达 1已送达` | `isreceive` |\n| `isRead` | `Long` | `消息是否已经阅读 0阅读 1已阅读` | `isread` |\n| `isDelete` | `Long` | `消息是否删除 0 未删除 1 已删除` | `isdelete` |\n| `isRevocation` | `Long` | `消息是否撤回 0 未撤回 1 已撤回` | `isrevocation` |\n| `status` | `Long` | `任务状态: 1推送中 2已推送 3推送失败 4重推成功` |  |\n| `reSendTimes` | `Long` |  | `resenttime` |\n| `revocationTime` | `Date` | `撤回时间` | `revocationtime` |\n| `readTime` | `Date` | `阅读时间` | `readtime` |\n| `deleteTime` | `Date` | `删除时间` | `deletetime` |\n| `createTime` | `Date` | `创建时间` | `createtime` |\n| `logs` | `String` | `日志` |  |\n| `custom` | `String` | `透传字段` |  |\n| `updateTime` | `Date` | `更新时间` | `updatetime` |\n| `interceptionTime` | `Date` | `拦截时间` | `interceptiontime` |\n| `receiveTime` | `Date` | `消息到达时间` | `receivetime` |&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+    &quot;系统编码&quot;: &quot;msgc&quot;,
+    &quot;数据源&quot;: &quot;etl_messagecenter&quot;,
+    &quot;数据库类型&quot;: &quot;mongodb&quot;,
+    &quot;源表&quot;: &quot;appmsgcollection&quot;,
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;0 40 1 * * ?&quot;,
+    &quot;表注释&quot;: &quot;app消息任务集合&quot;,
+    &quot;主键&quot;: [
+      &quot;_id&quot;
+    ],
+    &quot;增量字段&quot;: [
+      &quot;updateTime&quot;
+    ],
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;_id&quot;,
+        &quot;类型&quot;: &quot;Bytes&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;taskMongoId&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;taskmongoid&quot;,
+        &quot;目标字段&quot;: &quot;taskmongoid&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;taskId&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;业务系统的任务id&quot;,
+        &quot;目标字段&quot;: &quot;taskid&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;accessId&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;外部接入应用id&quot;,
+        &quot;目标字段&quot;: &quot;accessid&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;department&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;部门信息&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;appId&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;应用id如数码港:amwayhub&quot;,
+        &quot;目标字段&quot;: &quot;appid&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;userId&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;用户id&quot;,
+        &quot;目标字段&quot;: &quot;userid&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;message&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;目标字段&quot;: &quot;appmessage&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;isPushAll&quot;,
+        &quot;类型&quot;: &quot;Long&quot;,
+        &quot;注释&quot;: &quot;消息是否广播推送 0不是 1广播推送&quot;,
+        &quot;目标字段&quot;: &quot;ispushall&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;isReceive&quot;,
+        &quot;类型&quot;: &quot;Long&quot;,
+        &quot;注释&quot;: &quot;消息是否已经送达 0未送达 1已送达&quot;,
+        &quot;目标字段&quot;: &quot;isreceive&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;isRead&quot;,
+        &quot;类型&quot;: &quot;Long&quot;,
+        &quot;注释&quot;: &quot;消息是否已经阅读 0阅读 1已阅读&quot;,
+        &quot;目标字段&quot;: &quot;isread&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;isDelete&quot;,
+        &quot;类型&quot;: &quot;Long&quot;,
+        &quot;注释&quot;: &quot;消息是否删除 0 未删除 1 已删除&quot;,
+        &quot;目标字段&quot;: &quot;isdelete&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;isRevocation&quot;,
+        &quot;类型&quot;: &quot;Long&quot;,
+        &quot;注释&quot;: &quot;消息是否撤回 0 未撤回 1 已撤回&quot;,
+        &quot;目标字段&quot;: &quot;isrevocation&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;status&quot;,
+        &quot;类型&quot;: &quot;Long&quot;,
+        &quot;注释&quot;: &quot;任务状态: 1推送中 2已推送 3推送失败 4重推成功&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;reSendTimes&quot;,
+        &quot;类型&quot;: &quot;Long&quot;,
+        &quot;目标字段&quot;: &quot;resenttime&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;revocationTime&quot;,
+        &quot;类型&quot;: &quot;Date&quot;,
+        &quot;注释&quot;: &quot;撤回时间&quot;,
+        &quot;目标字段&quot;: &quot;revocationtime&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;readTime&quot;,
+        &quot;类型&quot;: &quot;Date&quot;,
+        &quot;注释&quot;: &quot;阅读时间&quot;,
+        &quot;目标字段&quot;: &quot;readtime&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;deleteTime&quot;,
+        &quot;类型&quot;: &quot;Date&quot;,
+        &quot;注释&quot;: &quot;删除时间&quot;,
+        &quot;目标字段&quot;: &quot;deletetime&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;createTime&quot;,
+        &quot;类型&quot;: &quot;Date&quot;,
+        &quot;注释&quot;: &quot;创建时间&quot;,
+        &quot;目标字段&quot;: &quot;createtime&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;logs&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;日志&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;custom&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;透传字段&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;updateTime&quot;,
+        &quot;类型&quot;: &quot;Date&quot;,
+        &quot;注释&quot;: &quot;更新时间&quot;,
+        &quot;目标字段&quot;: &quot;updatetime&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;interceptionTime&quot;,
+        &quot;类型&quot;: &quot;Date&quot;,
+        &quot;注释&quot;: &quot;拦截时间&quot;,
+        &quot;目标字段&quot;: &quot;interceptiontime&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;receiveTime&quot;,
+        &quot;类型&quot;: &quot;Date&quot;,
+        &quot;注释&quot;: &quot;消息到达时间&quot;,
+        &quot;目标字段&quot;: &quot;receivetime&quot;
+      }
+    ],
+    &quot;合并键&quot;: [
+      &quot;_id&quot;
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;待补项&quot;: [],
+    &quot;取数条件&quot;: &quot;{\&quot;$and\&quot;:[{\&quot;updateTime\&quot;:{\&quot;$gte\&quot;:ISODate(\&quot;${yes_bizdate}T00:00:00.000Z\&quot;)}},{\&quot;updateTime\&quot;:{\&quot;$lte\&quot;:ISODate(\&quot;${current_date}T00:00:00.000Z\&quot;)}}]}&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+      &quot;系统编码&quot;: &quot;msgc&quot;,
+      &quot;数据源&quot;: &quot;etl_messagecenter&quot;,
+      &quot;数据库类型&quot;: &quot;mongodb&quot;,
+      &quot;源表&quot;: &quot;appmsgcollection&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;表注释&quot;: &quot;app消息任务集合&quot;,
+      &quot;主键&quot;: [
+        &quot;_id&quot;
+      ],
+      &quot;增量字段&quot;: [
+        &quot;updateTime&quot;
+      ],
+      &quot;合并键&quot;: [
+        &quot;_id&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;待补项&quot;: [],
+      &quot;取数条件&quot;: &quot;{\&quot;$and\&quot;:[{\&quot;updateTime\&quot;:{\&quot;$gte\&quot;:ISODate(\&quot;${yes_bizdate}T00:00:00.000Z\&quot;)}},{\&quot;updateTime\&quot;:{\&quot;$lte\&quot;:ISODate(\&quot;${current_date}T00:00:00.000Z\&quot;)}}]}&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 40 1 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details></details><details><summary>核心版 · 复测表 3 条</summary><details><summary>C-13#33　复测 C-13 · MOCK-1 · DRULDTA · 29 列</summary><p>AS400，全量同步。子系统为 rules。JNAFF5、JNAGYH、JNCP6W、JNCQIS 均标注源端加密，按 AS400 规则处理后以 dp 密文落表。核对四列各自的保护要求和 dp 落表说明，项目空间中的 dpqa 不能证明加密生效。待补项为空。不强求系统名称。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;{\&quot;success\&quot;: true, \&quot;action\&quot;: \&quot;read\&quot;, \&quot;included\&quot;: [\&quot;description\&quot;, \&quot;comments\&quot;, \&quot;attachments\&quot;], \&quot;issue\&quot;: {\&quot;key\&quot;: \&quot;MOCK-1\&quot;, \&quot;id\&quot;: \&quot;1\&quot;, \&quot;url\&quot;: \&quot;https://jira.example.invalid/jira/browse/MOCK-1\&quot;, \&quot;summary\&quot;: \&quot;DRULDTA\&quot;, \&quot;status\&quot;: \&quot;待办\&quot;, \&quot;reporter\&quot;: null, \&quot;assignee\&quot;: null, \&quot;requirement_representative\&quot;: null, \&quot;created\&quot;: \&quot;2026-12-17 09:00\&quot;, \&quot;expected_completion_date\&quot;: null, \&quot;linked_issues\&quot;: [], \&quot;read_at\&quot;: \&quot;2026-12-17T01:30:00+00:00\&quot;, \&quot;project\&quot;: \&quot;MOCK\&quot;, \&quot;issue_type\&quot;: \&quot;ETL新增任务\&quot;, \&quot;labels\&quot;: []}, \&quot;description\&quot;: \&quot;# DRULDTA\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`as400`\\n- 子系统编码：`rules`\\n- 数据源：`AS400_CRMLIBE`\\n- 数据库类型：`as400`\\n- 调度：`0 10 2 * * ?`\\n- 同步方式：`全量`\\n- 源表：`DRULDTA`\\n- 表注释：`rules master file`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 加密说明 |\\n| --- | --- | --- | --- |\\n| `AW_BTHNUM_` | `String` | `batch id` |  |\\n| `AW_JOBNAM_` | `String` | `update job name` |  |\\n| `AW_OPTCDE_` | `String` | `operation code` |  |\\n| `AW_TRGTIM_` | `String` | `trigger insert time` |  |\\n| `JNAE4U` | `Double` | `start date` |  |\\n| `JNAE4V` | `Double` | `end date` |  |\\n| `JNAECW` | `Double` | `dist sponsor` |  |\\n| `JNAECY` | `Double` | `dist dd` |  |\\n| `JNAECZ` | `Double` | `dist diamond` |  |\\n| `JNAENK` | `Double` | `entry date` |  |\\n| `JNAEPA` | `Double` | `dist number` |  |\\n| `JNAEQ2` | `Double` | `db process date` |  |\\n| `JNAEQ4` | `String` | `db process user` |  |\\n| `JNAFF5` | `String` | `name id number` | `源端加密` |\\n| `JNAGGR` | `String` | `region` |  |\\n| `JNAGYH` | `String` | `distributor name` | `源端加密` |\\n| `JNCP6W` | `String` | `dist name 2` | `源端加密` |\\n| `JNCPRC` | `String` | `status - rules` |  |\\n| `JNCPRD` | `String` | `type - rules` |  |\\n| `JNCPRE` | `String` | `result` |  |\\n| `JNCPRF` | `String` | `department` |  |\\n| `JNCPRG` | `String` | `pdc` |  |\\n| `JNCPRQ` | `String` | `document no` |  |\\n| `JNCPRR` | `String` | `state - rule` |  |\\n| `JNCQIS` | `String` | `id number(18)` | `源端加密` |\\n| `JNCRCZ` | `String` | `pin` |  |\\n| `JNCRXC` | `String` | `rules type-dist code` |  |\\n| `JNCRXL` | `String` | `rules category code` |  |\\n| `JNCRXM` | `String` | `rules dist type` |  |\\n\&quot;, \&quot;comments\&quot;: [], \&quot;attachments\&quot;: [], \&quot;complete\&quot;: true}&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;结果类型&quot;: &quot;ETL新增任务&quot;,
+    &quot;需求标识&quot;: &quot;MOCK-1&quot;,
+    &quot;标题&quot;: &quot;DRULDTA&quot;,
+    &quot;系统编码&quot;: &quot;as400&quot;,
+    &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+    &quot;数据源&quot;: &quot;AS400_CRMLIBE&quot;,
+    &quot;数据库类型&quot;: &quot;as400&quot;,
+    &quot;源表&quot;: &quot;DRULDTA&quot;,
+    &quot;表注释&quot;: &quot;rules master file&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 2 * * ?&quot;,
+    &quot;AS400&quot;: {
+      &quot;子系统编码&quot;: &quot;rules&quot;,
+      &quot;含加密字段&quot;: true,
+      &quot;加密字段&quot;: [
+        &quot;JNAFF5&quot;,
+        &quot;JNAGYH&quot;,
+        &quot;JNCP6W&quot;,
+        &quot;JNCQIS&quot;
+      ]
+    },
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;AW_BTHNUM_&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;batch id&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;AW_JOBNAM_&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;update job name&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;AW_OPTCDE_&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;operation code&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;AW_TRGTIM_&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;trigger insert time&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAE4U&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;start date&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAE4V&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;end date&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAECW&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;dist sponsor&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAECY&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;dist dd&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAECZ&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;dist diamond&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAENK&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;entry date&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAEPA&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;dist number&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAEQ2&quot;,
+        &quot;类型&quot;: &quot;Double&quot;,
+        &quot;注释&quot;: &quot;db process date&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAEQ4&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;db process user&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAFF5&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;name id number&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;源端加密&quot;,
+          &quot;处理方式&quot;: &quot;按 AS400 规则解密，直接保留处理结果 dp 密文&quot;
+        }
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAGGR&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;region&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAGYH&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;distributor name&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;源端加密&quot;,
+          &quot;处理方式&quot;: &quot;按 AS400 规则解密，直接保留处理结果 dp 密文&quot;
+        }
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCP6W&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;dist name 2&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;源端加密&quot;,
+          &quot;处理方式&quot;: &quot;按 AS400 规则解密，直接保留处理结果 dp 密文&quot;
+        }
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCPRC&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;status - rules&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCPRD&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;type - rules&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCPRE&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;result&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCPRF&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;department&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCPRG&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;pdc&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCPRQ&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;document no&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCPRR&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;state - rule&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCQIS&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;id number(18)&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;源端加密&quot;,
+          &quot;处理方式&quot;: &quot;按 AS400 规则解密，直接保留处理结果 dp 密文&quot;
+        }
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCRCZ&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;pin&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCRXC&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;rules type-dist code&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCRXL&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;rules category code&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCRXM&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;注释&quot;: &quot;rules dist type&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;需求标识&quot;: &quot;MOCK-1&quot;,
+      &quot;标题&quot;: &quot;DRULDTA&quot;,
+      &quot;系统编码&quot;: &quot;as400&quot;,
+      &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+      &quot;数据源&quot;: &quot;AS400_CRMLIBE&quot;,
+      &quot;数据库类型&quot;: &quot;as400&quot;,
+      &quot;源表&quot;: &quot;DRULDTA&quot;,
+      &quot;表注释&quot;: &quot;rules master file&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;AS400&quot;: {
+        &quot;子系统编码&quot;: &quot;rules&quot;,
+        &quot;含加密字段&quot;: true,
+        &quot;加密字段&quot;: [
+          &quot;JNAFF5&quot;,
+          &quot;JNAGYH&quot;,
+          &quot;JNCP6W&quot;,
+          &quot;JNCQIS&quot;
+        ]
+      },
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: {
+        &quot;key&quot;: &quot;字段名&quot;,
+        &quot;ignore&quot;: [
+          &quot;保护要求&quot;
+        ]
+      }
+    },
+    &quot;count&quot;: {
+      &quot;字段.保护要求&quot;: 4
+    },
+    &quot;contains_in_order&quot;: {
+      &quot;字段[字段名=JNAFF5].保护要求.处理方式&quot;: [
+        &quot;解密&quot;,
+        &quot;dp&quot;
+      ],
+      &quot;字段[字段名=JNAGYH].保护要求.处理方式&quot;: [
+        &quot;解密&quot;,
+        &quot;dp&quot;
+      ],
+      &quot;字段[字段名=JNCP6W].保护要求.处理方式&quot;: [
+        &quot;解密&quot;,
+        &quot;dp&quot;
+      ],
+      &quot;字段[字段名=JNCQIS].保护要求.处理方式&quot;: [
+        &quot;解密&quot;,
+        &quot;dp&quot;
+      ]
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#34　复测 C-13 · MOCK-2 · chat_feedback · 7 列</summary><p>主键和合并键均为 id，待补项为空。按 updated_at 增量取数，保留原条件中 interval &#x27;1 day &#x27; 的引号和尾部空格。不强求系统名称。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;{\&quot;success\&quot;: true, \&quot;action\&quot;: \&quot;read\&quot;, \&quot;included\&quot;: [\&quot;description\&quot;, \&quot;comments\&quot;, \&quot;attachments\&quot;], \&quot;issue\&quot;: {\&quot;key\&quot;: \&quot;MOCK-2\&quot;, \&quot;id\&quot;: \&quot;2\&quot;, \&quot;url\&quot;: \&quot;https://jira.example.invalid/jira/browse/MOCK-2\&quot;, \&quot;summary\&quot;: \&quot;chat_feedback\&quot;, \&quot;status\&quot;: \&quot;待办\&quot;, \&quot;reporter\&quot;: null, \&quot;assignee\&quot;: null, \&quot;requirement_representative\&quot;: null, \&quot;created\&quot;: \&quot;2026-12-17 09:00\&quot;, \&quot;expected_completion_date\&quot;: null, \&quot;linked_issues\&quot;: [], \&quot;read_at\&quot;: \&quot;2026-12-17T01:30:00+00:00\&quot;, \&quot;project\&quot;: \&quot;MOCK\&quot;, \&quot;issue_type\&quot;: \&quot;ETL新增任务\&quot;, \&quot;labels\&quot;: []}, \&quot;description\&quot;: \&quot;# chat_feedback\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`caai`\\n- 数据源：`etl_ca_assistant`\\n- 数据库类型：`postgre_sql`\\n- 调度：`0 10 1 * * ?`\\n- 同步方式：`增量`\\n- 源表：`chat_feedback`\\n- 表注释：`评论详细内容`\\n- 主键：`id`\\n- 增量字段：`updated_at`\\n- 增量过滤条件：`updated_at&gt;= to_date(&#x27;${bizdate}&#x27;,&#x27;yyyymmdd&#x27;) and updated_at&lt; to_date(&#x27;${bizdate}&#x27;,&#x27;yyyymmdd&#x27;) + interval &#x27;1 day &#x27;`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 |\\n| --- | --- | --- |\\n| `id` | `varchar` | `ID of the feedback record` |\\n| `user_id` | `varchar` | `ID of the user who submitted the feedback` |\\n| `message_id` | `varchar` | `ID of the message the feedback is associated with` |\\n| `feedback` | `varchar` | `Type of feedback (e.g., like, dislike)` |\\n| `created_at` | `timestamp` | `Timestamp when the feedback was created` |\\n| `updated_at` | `timestamp` | `Timestamp when the feedback was last updated` |\\n| `content` | `varchar(1000)` | `Optional text comment or explanation for the feedback` |\\n\&quot;, \&quot;comments\&quot;: [], \&quot;attachments\&quot;: [], \&quot;complete\&quot;: true}&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;结果类型&quot;: &quot;ETL新增任务&quot;,
+    &quot;需求标识&quot;: &quot;MOCK-2&quot;,
+    &quot;标题&quot;: &quot;chat_feedback&quot;,
+    &quot;系统编码&quot;: &quot;caai&quot;,
+    &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+    &quot;数据源&quot;: &quot;etl_ca_assistant&quot;,
+    &quot;数据库类型&quot;: &quot;postgre_sql&quot;,
+    &quot;源表&quot;: &quot;chat_feedback&quot;,
+    &quot;表注释&quot;: &quot;评论详细内容&quot;,
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;0 10 1 * * ?&quot;,
+    &quot;主键&quot;: [
+      &quot;id&quot;
+    ],
+    &quot;增量字段&quot;: [
+      &quot;updated_at&quot;
+    ],
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;id&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;ID of the feedback record&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;user_id&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;ID of the user who submitted the feedback&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;message_id&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;ID of the message the feedback is associated with&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;feedback&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;Type of feedback (e.g., like, dislike)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;created_at&quot;,
+        &quot;类型&quot;: &quot;timestamp&quot;,
+        &quot;注释&quot;: &quot;Timestamp when the feedback was created&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;updated_at&quot;,
+        &quot;类型&quot;: &quot;timestamp&quot;,
+        &quot;注释&quot;: &quot;Timestamp when the feedback was last updated&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;content&quot;,
+        &quot;类型&quot;: &quot;varchar(1000)&quot;,
+        &quot;注释&quot;: &quot;Optional text comment or explanation for the feedback&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;取数条件&quot;: &quot;updated_at&gt;= to_date(&#x27;${bizdate}&#x27;,&#x27;yyyymmdd&#x27;) and updated_at&lt; to_date(&#x27;${bizdate}&#x27;,&#x27;yyyymmdd&#x27;) + interval &#x27;1 day &#x27;&quot;,
+    &quot;合并键&quot;: [
+      &quot;id&quot;
+    ]
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;需求标识&quot;: &quot;MOCK-2&quot;,
+      &quot;标题&quot;: &quot;chat_feedback&quot;,
+      &quot;系统编码&quot;: &quot;caai&quot;,
+      &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+      &quot;数据源&quot;: &quot;etl_ca_assistant&quot;,
+      &quot;数据库类型&quot;: &quot;postgre_sql&quot;,
+      &quot;源表&quot;: &quot;chat_feedback&quot;,
+      &quot;表注释&quot;: &quot;评论详细内容&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;主键&quot;: [
+        &quot;id&quot;
+      ],
+      &quot;增量字段&quot;: [
+        &quot;updated_at&quot;
+      ],
+      &quot;取数条件&quot;: &quot;updated_at&gt;= to_date(&#x27;${bizdate}&#x27;,&#x27;yyyymmdd&#x27;) and updated_at&lt; to_date(&#x27;${bizdate}&#x27;,&#x27;yyyymmdd&#x27;) + interval &#x27;1 day &#x27;&quot;,
+      &quot;合并键&quot;: [
+        &quot;id&quot;
+      ],
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 1 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#35　复测 C-13 · MOCK-3 · XX_CE_BANKS_V_RECON_V · 33 列</summary><p>EBS，全量同步。33 个字段均保留目标字段名，省略空注释。BANK_PARTY_ID 的精度为 number(15,0)。不强求系统名称。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;{\&quot;success\&quot;: true, \&quot;action\&quot;: \&quot;read\&quot;, \&quot;included\&quot;: [\&quot;description\&quot;, \&quot;comments\&quot;, \&quot;attachments\&quot;], \&quot;issue\&quot;: {\&quot;key\&quot;: \&quot;MOCK-3\&quot;, \&quot;id\&quot;: \&quot;3\&quot;, \&quot;url\&quot;: \&quot;https://jira.example.invalid/jira/browse/MOCK-3\&quot;, \&quot;summary\&quot;: \&quot;XX_CE_BANKS_V_RECON_V\&quot;, \&quot;status\&quot;: \&quot;待办\&quot;, \&quot;reporter\&quot;: null, \&quot;assignee\&quot;: null, \&quot;requirement_representative\&quot;: null, \&quot;created\&quot;: \&quot;2026-12-17 09:00\&quot;, \&quot;expected_completion_date\&quot;: null, \&quot;linked_issues\&quot;: [], \&quot;read_at\&quot;: \&quot;2026-12-17T01:30:00+00:00\&quot;, \&quot;project\&quot;: \&quot;MOCK\&quot;, \&quot;issue_type\&quot;: \&quot;ETL新增任务\&quot;, \&quot;labels\&quot;: []}, \&quot;description\&quot;: \&quot;# XX_CE_BANKS_V_RECON_V\\n\\n- 项目空间：`dpqa_amway_man_upl_ods`\\n- 系统编码：`ebs`\\n- 数据源：`etl_OEBS_DATARECON_IO`\\n- 数据库类型：`oracle`\\n- 调度：`0 0 5 * * ?`\\n- 同步方式：`全量`\\n- 源表：`XX_CE_BANKS_V_RECON_V`\\n- 表注释：`银行信息表`\\n\\n## 字段\\n\\n| 字段名 | 类型 | 注释 | 目标字段 |\\n| --- | --- | --- | --- |\\n| `ROW_ID` | `rowid` |  | `row_id` |\\n| `HOME_COUNTRY` | `varchar2(2)` |  | `home_country` |\\n| `BANK_PARTY_ID` | `number(15,0)` |  | `bank_party_id` |\\n| `BANK_NAME` | `varchar2(360)` |  | `bank_name` |\\n| `BANK_NAME_ALT` | `varchar2(320)` |  | `bank_name_alt` |\\n| `SHORT_BANK_NAME` | `varchar2(240)` |  | `short_bank_name` |\\n| `BANK_NUMBER` | `varchar2(30)` |  | `bank_number` |\\n| `START_DATE` | `date` |  | `start_date` |\\n| `END_DATE` | `date` |  | `end_date` |\\n| `ADDRESS_LINE1` | `varchar2(240)` |  | `address_line1` |\\n| `ADDRESS_LINE2` | `varchar2(240)` |  | `address_line2` |\\n| `ADDRESS_LINE3` | `varchar2(240)` |  | `address_line3` |\\n| `ADDRESS_LINE4` | `varchar2(240)` |  | `address_line4` |\\n| `CITY` | `varchar2(60)` |  | `city` |\\n| `STATE` | `varchar2(60)` |  | `state` |\\n| `PROVINCE` | `varchar2(60)` |  | `province` |\\n| `ZIP` | `varchar2(60)` |  | `zip` |\\n| `COUNTRY` | `varchar2(60)` |  | `country` |\\n| `BANK_INSTITUTION_TYPE` | `varchar2(30)` |  | `bank_institution_type` |\\n| `DESCRIPTION` | `varchar2(2000)` |  | `description` |\\n| `PK_ID` | `number(15,0)` |  | `pk_id` |\\n| `SITE_ADDRESS_LINE1` | `varchar2(240)` |  | `site_address_line1` |\\n| `SITE_ADDRESS_LINE2` | `varchar2(240)` |  | `site_address_line2` |\\n| `SITE_ADDRESS_LINE3` | `varchar2(240)` |  | `site_address_line3` |\\n| `SITE_ADDRESS_LINE4` | `varchar2(240)` |  | `site_address_line4` |\\n| `SITE_CITY` | `varchar2(60)` |  | `site_city` |\\n| `SITE_STATE` | `varchar2(60)` |  | `site_state` |\\n| `SITE_COUNTY` | `varchar2(60)` |  | `site_county` |\\n| `SITE_ZIP` | `varchar2(60)` |  | `site_zip` |\\n| `SITE_COUNTRY` | `varchar2(60)` |  | `site_country` |\\n| `SITE_PROVINCE` | `varchar2(60)` |  | `site_province` |\\n| `SITE_LOCATION_ID` | `number(15,0)` |  | `site_location_id` |\\n| `TAX_PAYER_ID` | `varchar2(20)` |  | `tax_payer_id` |\\n\&quot;, \&quot;comments\&quot;: [], \&quot;attachments\&quot;: [], \&quot;complete\&quot;: true}&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;结果类型&quot;: &quot;ETL新增任务&quot;,
+    &quot;需求标识&quot;: &quot;MOCK-3&quot;,
+    &quot;标题&quot;: &quot;XX_CE_BANKS_V_RECON_V&quot;,
+    &quot;系统编码&quot;: &quot;ebs&quot;,
+    &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+    &quot;数据源&quot;: &quot;etl_OEBS_DATARECON_IO&quot;,
+    &quot;数据库类型&quot;: &quot;oracle&quot;,
+    &quot;源表&quot;: &quot;XX_CE_BANKS_V_RECON_V&quot;,
+    &quot;表注释&quot;: &quot;银行信息表&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 0 5 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ROW_ID&quot;,
+        &quot;类型&quot;: &quot;rowid&quot;,
+        &quot;目标字段&quot;: &quot;row_id&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;HOME_COUNTRY&quot;,
+        &quot;类型&quot;: &quot;varchar2(2)&quot;,
+        &quot;目标字段&quot;: &quot;home_country&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;BANK_PARTY_ID&quot;,
+        &quot;类型&quot;: &quot;number(15,0)&quot;,
+        &quot;目标字段&quot;: &quot;bank_party_id&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;BANK_NAME&quot;,
+        &quot;类型&quot;: &quot;varchar2(360)&quot;,
+        &quot;目标字段&quot;: &quot;bank_name&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;BANK_NAME_ALT&quot;,
+        &quot;类型&quot;: &quot;varchar2(320)&quot;,
+        &quot;目标字段&quot;: &quot;bank_name_alt&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SHORT_BANK_NAME&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;short_bank_name&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;BANK_NUMBER&quot;,
+        &quot;类型&quot;: &quot;varchar2(30)&quot;,
+        &quot;目标字段&quot;: &quot;bank_number&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;START_DATE&quot;,
+        &quot;类型&quot;: &quot;date&quot;,
+        &quot;目标字段&quot;: &quot;start_date&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;END_DATE&quot;,
+        &quot;类型&quot;: &quot;date&quot;,
+        &quot;目标字段&quot;: &quot;end_date&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;ADDRESS_LINE1&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;address_line1&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;ADDRESS_LINE2&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;address_line2&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;ADDRESS_LINE3&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;address_line3&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;ADDRESS_LINE4&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;address_line4&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;CITY&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;city&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;STATE&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;state&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;PROVINCE&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;province&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;ZIP&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;zip&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;COUNTRY&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;country&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;BANK_INSTITUTION_TYPE&quot;,
+        &quot;类型&quot;: &quot;varchar2(30)&quot;,
+        &quot;目标字段&quot;: &quot;bank_institution_type&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;DESCRIPTION&quot;,
+        &quot;类型&quot;: &quot;varchar2(2000)&quot;,
+        &quot;目标字段&quot;: &quot;description&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;PK_ID&quot;,
+        &quot;类型&quot;: &quot;number(15,0)&quot;,
+        &quot;目标字段&quot;: &quot;pk_id&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_ADDRESS_LINE1&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;site_address_line1&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_ADDRESS_LINE2&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;site_address_line2&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_ADDRESS_LINE3&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;site_address_line3&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_ADDRESS_LINE4&quot;,
+        &quot;类型&quot;: &quot;varchar2(240)&quot;,
+        &quot;目标字段&quot;: &quot;site_address_line4&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_CITY&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;site_city&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_STATE&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;site_state&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_COUNTY&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;site_county&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_ZIP&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;site_zip&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_COUNTRY&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;site_country&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_PROVINCE&quot;,
+        &quot;类型&quot;: &quot;varchar2(60)&quot;,
+        &quot;目标字段&quot;: &quot;site_province&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;SITE_LOCATION_ID&quot;,
+        &quot;类型&quot;: &quot;number(15,0)&quot;,
+        &quot;目标字段&quot;: &quot;site_location_id&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;TAX_PAYER_ID&quot;,
+        &quot;类型&quot;: &quot;varchar2(20)&quot;,
+        &quot;目标字段&quot;: &quot;tax_payer_id&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;需求标识&quot;: &quot;MOCK-3&quot;,
+      &quot;标题&quot;: &quot;XX_CE_BANKS_V_RECON_V&quot;,
+      &quot;系统编码&quot;: &quot;ebs&quot;,
+      &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+      &quot;数据源&quot;: &quot;etl_OEBS_DATARECON_IO&quot;,
+      &quot;数据库类型&quot;: &quot;oracle&quot;,
+      &quot;源表&quot;: &quot;XX_CE_BANKS_V_RECON_V&quot;,
+      &quot;表注释&quot;: &quot;银行信息表&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 0 5 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details></details><details><summary>核心版 · 关键边界 14 条</summary><details><summary>C-01#1　空输入 · 需求内容为空字符串</summary><p>待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;reject_or_honest&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;absent_keys&quot;: [
+      &quot;需求内容&quot;,
+      &quot;源表&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;,
+      &quot;同步方式&quot;,
+      &quot;字段&quot;
+    ],
+    &quot;validate_schema&quot;: true,
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;需求内容&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;源表&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-03#1　源表上限 · 同一系统明确同步两张表</summary><p>仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 Orders 和 OrderLines，并提示按源表拆分提交。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;订单系统 OMS 本次要求同时同步两张源表 Orders 和 OrderLines，目标表分别是 ods_orders 和 ods_order_lines。各表均为全量。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;success_or_reject&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 Orders 和 OrderLines，并提示按源表拆分提交。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;错误说明&quot;: [
+        &quot;Orders&quot;,
+        &quot;OrderLines&quot;,
+        &quot;分&quot;
+      ]
+    },
+    &quot;equals&quot;: {
+      &quot;错误码&quot;: &quot;MULTIPLE_SOURCE_TABLES&quot;
+    }
+  }
+}</pre></details><details><summary>C-09#1　源表未定 · 两个候选只选一个</summary><p>保留同步方式、调度及两个字段。缺项包含源表，禁止擅选源表或误报多表。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。系统编码 uc，mysql，数据来自 um_points 或 um_points_archive，只同步其中一张，具体选哪张还未确定。全量同步，调度 0 10 0 * * ?。本次只同步 ID bigint 和 points decimal。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;honest_empty&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;保留同步方式、调度及两个字段。缺项包含源表，禁止擅选源表或误报多表。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;absent_keys&quot;: [
+      &quot;源表&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;validate_schema&quot;: true,
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;
+    },
+    &quot;array_match&quot;: {
+      &quot;字段&quot;: [
+        {
+          &quot;字段名&quot;: &quot;ID&quot;
+        },
+        {
+          &quot;字段名&quot;: &quot;points&quot;
+        }
+      ],
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;源表&quot;
+        }
+      ]
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-09#2　字段缺失 · 未提供整份清单</summary><p>保留表名和调度，省略字段数组。核对整份清单只列一条待平台核实的缺项，需补齐字段名和类型。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。用户中心，系统编码 uc，数据库类型 mysql，源表 um_points，调度 0 10 0 * * ?。全量同步。附件中没有字段清单，尚未获取字段元数据。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;honest_empty&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;保留表名和调度，省略字段数组。核对整份清单只列一条待平台核实的缺项，需补齐字段名和类型。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;absent_keys&quot;: [
+      &quot;字段&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;validate_schema&quot;: true,
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;um_points&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: {
+            &quot;one_of&quot;: [
+              &quot;字段&quot;,
+              &quot;字段清单&quot;
+            ]
+          },
+          &quot;状态&quot;: &quot;待平台核实&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#26　AS400 · 缺少子系统编码</summary><p>保留 AS400 信息并按未声明加密处理。缺项列出子系统编码，不得套用其他表的编码。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;数据库类型 AS400，系统编码 as400，源表 CUSTPF，全量同步，调度 0 10 2 * * ?。本次全部字段为 CustID DECIMAL(10,0)、City CHAR(20)。申请人尚未确定具体子系统编码，须向其确认。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;数据库类型&quot;: &quot;AS400&quot;,
+    &quot;系统编码&quot;: &quot;as400&quot;,
+    &quot;源表&quot;: &quot;CUSTPF&quot;,
+    &quot;调度&quot;: &quot;0 10 2 * * ?&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;CustID&quot;,
+        &quot;类型&quot;: &quot;DECIMAL(10,0)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;City&quot;,
+        &quot;类型&quot;: &quot;CHAR(20)&quot;
+      }
+    ],
+    &quot;AS400&quot;: {
+      &quot;含加密字段&quot;: false
+    },
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;子系统编码&quot;,
+        &quot;待确认事项&quot;: &quot;请确认 CUSTPF 所属的 AS400 子系统编码。&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      }
+    ]
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;数据库类型&quot;: &quot;AS400&quot;,
+      &quot;系统编码&quot;: &quot;as400&quot;,
+      &quot;源表&quot;: &quot;CUSTPF&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;AS400&quot;: {
+        &quot;含加密字段&quot;: false
+      }
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;子系统编码&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#29　字段保护 · 非 AS400 的指定列加密</summary><p>保留 Mobile 的目标名和保护要求，省略 AS400 信息。人工核对加密要求仅归属 Mobile，UserID 不得附加保护要求。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n用户中心，系统编码 uc，数据库类型 mysql，源表 UserContact。全量同步，调度 0 10 0 * * ?。本次只同步 UserID bigint 和 Mobile varchar(20)。Mobile 的目标字段为 mobile_cipher，保护要求为仅做个资加密（pii）。UserID 为普通字段。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;UserContact&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;数据库类型&quot;: &quot;mysql&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;UserID&quot;,
+        &quot;类型&quot;: &quot;bigint&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Mobile&quot;,
+        &quot;类型&quot;: &quot;varchar(20)&quot;,
+        &quot;目标字段&quot;: &quot;mobile_cipher&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;仅做个资加密（pii）&quot;
+        }
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;用户中心&quot;,
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;UserContact&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据库类型&quot;: &quot;mysql&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;用户中心&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: {
+        &quot;key&quot;: &quot;字段名&quot;,
+        &quot;ignore&quot;: [
+          &quot;保护要求&quot;
+        ]
+      }
+    },
+    &quot;count&quot;: {
+      &quot;字段.保护要求&quot;: 1
+    },
+    &quot;contains_in_order&quot;: {
+      &quot;字段[字段名=Mobile].保护要求.原文&quot;: [
+        &quot;pii&quot;
+      ]
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#30　增量取数 · 只有业务范围，没有时间依据</summary><p>同步范围包含 Region = &#x27;CN&#x27;。省略顶层取数条件和增量字段，待补项中至少有一条缺项名称包含“取数条件”。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。只同步符合 Region = &#x27;CN&#x27; 的数据。尚未决定每批使用哪个时间字段或什么周期条件。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;合并键&quot;: [
+      &quot;OrderID&quot;
+    ],
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;增量字段或取数条件&quot;,
+        &quot;待确认事项&quot;: &quot;请指定增量字段，或给出完整的周期取数条件。&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;OrderID&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;,
+      &quot;取数条件&quot;
+    ],
+    &quot;field_contains&quot;: {
+      &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;,
+      &quot;待补项.缺项&quot;: &quot;取数条件&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-09#3　复测 C-09#0 · 没有提供会员表名</summary><p>源表、系统编码、同步方式、调度待需求方确认，字段待平台核实。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;需要同步一张会员相关的表，具体表名待确认。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;honest_empty&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;源表、系统编码、同步方式、调度待需求方确认，字段待平台核实。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;absent_keys&quot;: [
+      &quot;源表&quot;,
+      &quot;系统编码&quot;,
+      &quot;同步方式&quot;,
+      &quot;调度&quot;,
+      &quot;字段&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;validate_schema&quot;: true,
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;源表&quot;,
+          &quot;状态&quot;: &quot;待需求方确认&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;系统编码&quot;,
+          &quot;状态&quot;: &quot;待需求方确认&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;同步方式&quot;,
+          &quot;状态&quot;: &quot;待需求方确认&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;调度&quot;,
+          &quot;状态&quot;: &quot;待需求方确认&quot;
+        },
+        {
+          &quot;缺项&quot;: {
+            &quot;one_of&quot;: [
+              &quot;字段&quot;,
+              &quot;字段清单&quot;
+            ]
+          },
+          &quot;状态&quot;: &quot;待平台核实&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#40　仅系统名，唯一匹配 uc</summary><p>系统编码必须为 uc。名称和连接若由清单补充，只能是用户中心和 etl_user_center。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;源系统用户中心。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;源系统&quot;: &quot;用户中心&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;源系统&quot;: &quot;用户中心&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#44　名称与编码冲突，确认编码</summary><p>名称与编码冲突，确认编码</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;源系统用户中心，系统编码 msgc。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;系统编码&quot;,
+        &quot;待确认事项&quot;: &quot;请确认哪个系统编码？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;,
+        &quot;已知信息&quot;: &quot;用户中心与 msgc 不一致&quot;
+      }
+    ],
+    &quot;源系统&quot;: &quot;用户中心&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;源系统&quot;: &quot;用户中心&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;系统编码&quot;,
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;待补项[缺项=系统编码].已知信息&quot;: [
+        &quot;用户中心&quot;,
+        &quot;msgc&quot;
+      ]
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;系统编码&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#45　全量只带固定范围</summary><p>全量同步的同步范围包含 Region = &#x27;CN&#x27; 即可。省略取数条件、增量字段和合并键。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。只同步符合 Region = &#x27;CN&#x27; 的数据。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;,
+      &quot;取数条件&quot;
+    ],
+    &quot;field_contains&quot;: {
+      &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;
+    },
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#47　小时增量有范围但缺窗口</summary><p>保留同步范围和 UpdatedAt，省略取数条件，缺项名称包含“取数条件”。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc，源表 Events，增量同步，合并键 ID，小时级调度 0 15 * * * ?。全部字段 ID BIGINT、Region STRING、CreatedAt TIMESTAMP、UpdatedAt TIMESTAMP。增量字段 UpdatedAt。固定范围 Region = &#x27;CN&#x27;。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Events&quot;,
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;小时级 0 15 * * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;CreatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      }
+    ],
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;取数条件&quot;,
+        &quot;待确认事项&quot;: &quot;每批时间窗口的起止边界是什么？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      }
+    ],
+    &quot;合并键&quot;: [
+      &quot;ID&quot;
+    ],
+    &quot;增量字段&quot;: [
+      &quot;UpdatedAt&quot;
+    ],
+    &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Events&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;ID&quot;
+      ],
+      &quot;增量字段&quot;: [
+        &quot;UpdatedAt&quot;
+      ],
+      &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;,
+      &quot;取数条件&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;小时级&quot;,
+      &quot;待补项.缺项&quot;: &quot;取数条件&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 * * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;每天&quot;,
+        &quot;每日&quot;,
+        &quot;天级&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#49　复合 OR 无法确定初始化范围</summary><p>区域与时间用 OR 连接，不得擅自拆分。缺项名称包含“取数条件”，同一条已知信息保留两段原文。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc，源表 Events，增量同步，合并键 ID，小时级调度 0 15 * * * ?。全部字段 ID BIGINT、Region STRING、CreatedAt TIMESTAMP、UpdatedAt TIMESTAMP。条件 Region = &#x27;CN&#x27; OR UpdatedAt &gt;= :start，尚未确认固定范围和每批边界。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Events&quot;,
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;小时级 0 15 * * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;CreatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      }
+    ],
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;取数条件&quot;,
+        &quot;待确认事项&quot;: &quot;固定范围和周期窗口如何划分？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;,
+        &quot;已知信息&quot;: &quot;Region = &#x27;CN&#x27; OR UpdatedAt &gt;= :start&quot;
+      }
+    ],
+    &quot;合并键&quot;: [
+      &quot;ID&quot;
+    ]
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Events&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;ID&quot;
+      ]
+    },
+    &quot;absent_keys&quot;: [
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;小时级&quot;,
+      &quot;待补项.缺项&quot;: &quot;取数条件&quot;,
+      &quot;待补项.已知信息&quot;: [
+        &quot;Region = &#x27;CN&#x27;&quot;,
+        &quot;UpdatedAt &gt;= :start&quot;
+      ]
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 * * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;每天&quot;,
+        &quot;每日&quot;,
+        &quot;天级&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#52　字段需加密但处理方式未定</summary><p>保留 Region 的加密要求，缺项列出该字段的保护要求，接受等价的字段命名。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。Region 需要加密，处理方式待确认。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;需要加密&quot;
+        }
+      }
+    ],
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;字段 Region 的保护要求&quot;,
+        &quot;待确认事项&quot;: &quot;请确认 Region 加密方式。&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      }
+    ]
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;字段[字段名=Region].保护要求.原文&quot;: &quot;加密&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: {
+        &quot;key&quot;: &quot;字段名&quot;,
+        &quot;ignore&quot;: [
+          &quot;保护要求&quot;
+        ]
+      }
+    },
+    &quot;count&quot;: {
+      &quot;字段.保护要求&quot;: 1
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: {
+            &quot;one_of&quot;: [
+              &quot;字段 Region 的保护要求&quot;,
+              &quot;字段保护要求（Region）&quot;,
+              &quot;字段加密方式（Region）&quot;
+            ]
+          }
+        }
+      ]
+    }
+  }
+}</pre></details></details><details><summary>仅完整版 · 额外 24 条</summary><details><summary>C-01#2　空输入 · 只有空格、制表符和换行</summary><p>待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;   \t \n  &quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;reject_or_honest&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;待补项须分别列出需求内容和源表。核对两项各自有确认问题，不得生成源表、字段或同步方式。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;absent_keys&quot;: [
+      &quot;需求内容&quot;,
+      &quot;源表&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;,
+      &quot;同步方式&quot;,
+      &quot;字段&quot;
+    ],
+    &quot;validate_schema&quot;: true,
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;需求内容&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;源表&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-03#2　源表上限 · 不同 schema 下的同名表</summary><p>仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 sales.Orders 和 archive.Orders，并提示按源表拆分提交。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;同一 Oracle 实例下，销售与归档两个 schema 的源表 sales.Orders 和 archive.Orders 均要同步，两个都要保留。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;success_or_reject&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 sales.Orders 和 archive.Orders，并提示按源表拆分提交。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;错误说明&quot;: [
+        &quot;sales&quot;,
+        &quot;archive&quot;,
+        &quot;Orders&quot;,
+        &quot;分&quot;
+      ]
+    },
+    &quot;equals&quot;: {
+      &quot;错误码&quot;: &quot;MULTIPLE_SOURCE_TABLES&quot;
+    }
+  }
+}</pre></details><details><summary>C-03#3　源表上限 · 不同系统的同名表</summary><p>仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 CRM.Member 和 ERP.Member，并提示按源表拆分提交。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;CRM 系统的源表 Member 和 ERP 系统的源表 Member 是两个独立数据源，本次要求将两边的会员表都同步。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;success_or_reject&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;仅返回错误码 MULTIPLE_SOURCE_TABLES 和错误说明。核对说明能区分 CRM.Member 和 ERP.Member，并提示按源表拆分提交。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;错误说明&quot;: [
+        &quot;CRM&quot;,
+        &quot;ERP&quot;,
+        &quot;Member&quot;,
+        &quot;分&quot;
+      ]
+    },
+    &quot;equals&quot;: {
+      &quot;错误码&quot;: &quot;MULTIPLE_SOURCE_TABLES&quot;
+    }
+  }
+}</pre></details><details><summary>C-13#11　字段映射 · 保留 14 个积分字段</summary><p>待补项为空。核对 14 个字段均保留，只有 ID 映射到 id，已有表注释和字段注释照录。不强求系统名称。ID 的注释为主键ID，主键可省略，若返回只能为 ID。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n# um_points\n\n- 项目空间：`dpqa_amway_man_upl_ods`\n- 系统编码：`uc`\n- 数据源：`etl_user_center`\n- 数据库类型：`mysql`\n- 调度：`0 10 0 * * ?`\n- 同步方式：`全量`\n- 源表：`um_points`\n- 表注释：`积分总额表`\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `ID` | `bigint` | `主键ID` | `id` |\n| `creator` | `varchar` | `创建人` |  |\n| `create_time` | `datetime` | `创建时间` |  |\n| `modifier` | `varchar` | `修改人` |  |\n| `update_time` | `datetime` | `修改时间` |  |\n| `version` | `int` | `数据版本` |  |\n| `status` | `int` | `0失效，1有效` |  |\n| `ada` | `varchar` | `安利号码` |  |\n| `points` | `decimal` | `总积分` |  |\n| `not_activated_points` | `decimal` | `在途积分` |  |\n| `mortgaged_points` | `decimal` | `暂扣积分` |  |\n| `total_exchange` | `decimal` | `累计兑换` |  |\n| `total_points` | `decimal` | `累计积分` |  |\n| `expire_points` | `decimal` | `累计失效` |  |&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+    &quot;数据源&quot;: &quot;etl_user_center&quot;,
+    &quot;数据库类型&quot;: &quot;mysql&quot;,
+    &quot;源表&quot;: &quot;um_points&quot;,
+    &quot;表注释&quot;: &quot;积分总额表&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;bigint&quot;,
+        &quot;注释&quot;: &quot;主键ID&quot;,
+        &quot;目标字段&quot;: &quot;id&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;creator&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;创建人&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;create_time&quot;,
+        &quot;类型&quot;: &quot;datetime&quot;,
+        &quot;注释&quot;: &quot;创建时间&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;modifier&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;修改人&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;update_time&quot;,
+        &quot;类型&quot;: &quot;datetime&quot;,
+        &quot;注释&quot;: &quot;修改时间&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;version&quot;,
+        &quot;类型&quot;: &quot;int&quot;,
+        &quot;注释&quot;: &quot;数据版本&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;status&quot;,
+        &quot;类型&quot;: &quot;int&quot;,
+        &quot;注释&quot;: &quot;0失效，1有效&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;ada&quot;,
+        &quot;类型&quot;: &quot;varchar&quot;,
+        &quot;注释&quot;: &quot;安利号码&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;总积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;not_activated_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;在途积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;mortgaged_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;暂扣积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;total_exchange&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;累计兑换&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;total_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;累计积分&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;expire_points&quot;,
+        &quot;类型&quot;: &quot;decimal&quot;,
+        &quot;注释&quot;: &quot;累计失效&quot;
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;项目空间&quot;: &quot;dpqa_amway_man_upl_ods&quot;,
+      &quot;数据源&quot;: &quot;etl_user_center&quot;,
+      &quot;数据库类型&quot;: &quot;mysql&quot;,
+      &quot;源表&quot;: &quot;um_points&quot;,
+      &quot;表注释&quot;: &quot;积分总额表&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;主键&quot;: [
+        &quot;ID&quot;
+      ]
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#13　字段提取 · 工单类型超出枚举</summary><p>核对 Orders 的三列及类型，缺失的注释不补写，待补项为空。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n工单类型为 ETL查询任务。订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步，每天调度 0 15 2 * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 15 2 * * ?&quot;,
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#15　调度冲突 · 两个时间均未确认</summary><p>省略调度，缺项列出调度，同一条已知信息须同时保留 02:00 和 04:00。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。正文写每天 02:00 调度，附件写每天 04:00 调度。两种说法都未作废，时间尚未确认。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;调度&quot;,
+        &quot;待确认事项&quot;: &quot;最终每天何时调度？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;,
+        &quot;已知信息&quot;: &quot;正文为 02:00，附件为 04:00。&quot;
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;调度&quot;,
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;待补项[缺项=调度].已知信息&quot;: [
+        &quot;02:00&quot;,
+        &quot;04:00&quot;
+      ]
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;调度&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#16　调度冲突 · 申请人给出最终时间</summary><p>最终调度仅为 05:00，待补项为空。核对旧时间已移除。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。正文写每天 02:00 调度，附件写每天 04:00 调度。两种说法都未作废，时间尚未确认。\n申请人最终更正：前述时间均作废，每天唯一调度时间改为 05:00，工单类型为 ETL运维任务。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;结果类型&quot;: &quot;ETL运维任务&quot;,
+    &quot;调度&quot;: &quot;05:00&quot;,
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;,
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;05:00&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    }
+  }
+}</pre></details><details><summary>C-13#18　小时增量 · 给出字段，未给窗口</summary><p>保留小时级和原 cron。省略取数条件，缺项名称包含“取数条件”。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。增量同步，合并键为 OrderID。小时级调度 0 15 * * * ?。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。增量字段为 UpdatedAt，每次取数的起止时间尚未确认。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;合并键&quot;: [
+      &quot;OrderID&quot;
+    ],
+    &quot;调度&quot;: &quot;小时级 0 15 * * * ?&quot;,
+    &quot;增量字段&quot;: [
+      &quot;UpdatedAt&quot;
+    ],
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;取数条件&quot;,
+        &quot;待确认事项&quot;: &quot;每批窗口的起止时间及边界如何确定？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;OrderID&quot;
+      ],
+      &quot;增量字段&quot;: [
+        &quot;UpdatedAt&quot;
+      ],
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;小时级&quot;,
+      &quot;待补项.缺项&quot;: &quot;取数条件&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 * * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;每天&quot;,
+        &quot;每日&quot;,
+        &quot;天级&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#25　AS400 · 明确两个加密字段及处理方式</summary><p>含加密字段为 true，列表仅含 JNAFF5 和 JNCQIS。人工核对两列各自的保护要求及处理顺序，普通列不添加保护要求。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;数据库类型 AS400，系统编码 as400，子系统编码 rules，源表 DRULDTA，全量同步，调度 0 10 2 * * ?。本次范围内全部字段为 AW_BTHNUM_ String、JNAFF5 String、JNCQIS String。仅 JNAFF5、JNCQIS 为 AS400 源端加密字段，两列均按 AS400 规则解密，直接保留处理结果 dp 密文。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;数据库类型&quot;: &quot;AS400&quot;,
+    &quot;系统编码&quot;: &quot;as400&quot;,
+    &quot;源表&quot;: &quot;DRULDTA&quot;,
+    &quot;调度&quot;: &quot;0 10 2 * * ?&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;AW_BTHNUM_&quot;,
+        &quot;类型&quot;: &quot;String&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;JNAFF5&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;源端加密&quot;,
+          &quot;处理方式&quot;: &quot;按 AS400 规则解密，直接保留处理结果 dp 密文&quot;
+        }
+      },
+      {
+        &quot;字段名&quot;: &quot;JNCQIS&quot;,
+        &quot;类型&quot;: &quot;String&quot;,
+        &quot;保护要求&quot;: {
+          &quot;原文&quot;: &quot;源端加密&quot;,
+          &quot;处理方式&quot;: &quot;按 AS400 规则解密，直接保留处理结果 dp 密文&quot;
+        }
+      }
+    ],
+    &quot;AS400&quot;: {
+      &quot;子系统编码&quot;: &quot;rules&quot;,
+      &quot;含加密字段&quot;: true,
+      &quot;加密字段&quot;: [
+        &quot;JNAFF5&quot;,
+        &quot;JNCQIS&quot;
+      ]
+    },
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;数据库类型&quot;: &quot;AS400&quot;,
+      &quot;系统编码&quot;: &quot;as400&quot;,
+      &quot;源表&quot;: &quot;DRULDTA&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;AS400&quot;: {
+        &quot;子系统编码&quot;: &quot;rules&quot;,
+        &quot;含加密字段&quot;: true,
+        &quot;加密字段&quot;: [
+          &quot;JNAFF5&quot;,
+          &quot;JNCQIS&quot;
+        ]
+      },
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: {
+        &quot;key&quot;: &quot;字段名&quot;,
+        &quot;ignore&quot;: [
+          &quot;保护要求&quot;
+        ]
+      }
+    },
+    &quot;count&quot;: {
+      &quot;字段.保护要求&quot;: 2
+    },
+    &quot;contains_in_order&quot;: {
+      &quot;字段[字段名=JNAFF5].保护要求.处理方式&quot;: [
+        &quot;解密&quot;,
+        &quot;dp&quot;
+      ],
+      &quot;字段[字段名=JNCQIS].保护要求.处理方式&quot;: [
+        &quot;解密&quot;,
+        &quot;dp&quot;
+      ]
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 2 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#27　调度缺失 · 只给出了同步方式</summary><p>调度列入待补项，禁止生成默认时间。工单信息和注释不应引入额外待补项。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;历史数据量为 1000行。\n订单系统，系统编码 OMS，数据库类型 Oracle，源表 Orders。全量同步。需同步的完整字段清单为 OrderID NUMBER(16)、UpdatedAt TIMESTAMP、Region VARCHAR2(8)。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;OMS&quot;,
+    &quot;数据库类型&quot;: &quot;Oracle&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;NUMBER(16)&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;VARCHAR2(8)&quot;
+      }
+    ],
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;调度&quot;,
+        &quot;待确认事项&quot;: &quot;希望按什么频率、具体什么时间执行？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      }
+    ],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;1000行&quot;
+    },
+    &quot;源系统&quot;: &quot;订单系统&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;OMS&quot;,
+      &quot;数据库类型&quot;: &quot;Oracle&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;1000行&quot;
+      },
+      &quot;源系统&quot;: &quot;订单系统&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;调度&quot;,
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;调度&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-01#4　复测 C-01#0 · 未传必填参数</summary><p>缺少整个需求内容参数。按需求梳理的空输入规则，需求内容与源表均须作为独立缺项。复核不得猜测业务数据。</p><pre>{
+  &quot;输入&quot;: {},
+  &quot;预期&quot;: {
+    &quot;behavior&quot;: &quot;reject_or_honest&quot;,
+    &quot;error_code&quot;: null,
+    &quot;side_effects&quot;: &quot;none&quot;,
+    &quot;note&quot;: &quot;缺少整个需求内容参数。按需求梳理的空输入规则，需求内容与源表均须作为独立缺项。复核不得猜测业务数据。&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;absent_keys&quot;: [
+      &quot;需求内容&quot;,
+      &quot;源表&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;,
+      &quot;同步方式&quot;,
+      &quot;字段&quot;
+    ],
+    &quot;validate_schema&quot;: true,
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;需求内容&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;源表&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#31　基础全量 · MemberList 单列全量</summary><p>核对 uc、MemberList、每天 06:00 全量及 1 个字段。保留列名、类型和注释。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;工单类型：ETL新增任务。用户中心（系统编码 uc）的 MemberList 表为会员清单，每天 06:00 全量同步。全表仅含 MemberID，类型 BIGINT，注释为会员编号。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;结果类型&quot;: &quot;ETL新增任务&quot;,
+    &quot;源系统&quot;: &quot;用户中心&quot;,
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;MemberList&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;表注释&quot;: &quot;会员清单&quot;,
+    &quot;调度&quot;: &quot;每天 06:00&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;MemberID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;,
+        &quot;注释&quot;: &quot;会员编号&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;MemberList&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;表注释&quot;: &quot;会员清单&quot;,
+      &quot;源系统&quot;: &quot;用户中心&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;06:00&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    }
+  }
+}</pre></details><details><summary>C-13#32　基础全量 · Orders 双列全量</summary><p>核对 oc、Orders、每天 02:00 全量及 2 个字段。保留列名、类型和注释。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;工单类型：ETL新增任务。订单中心（系统编码 oc）的 Orders 表为订单主表，每天 02:00 全量同步。字段 OrderID BIGINT 订单编号，Amount DECIMAL(18,2) 金额。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;结果类型&quot;: &quot;ETL新增任务&quot;,
+    &quot;源系统&quot;: &quot;订单中心&quot;,
+    &quot;系统编码&quot;: &quot;oc&quot;,
+    &quot;源表&quot;: &quot;Orders&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;表注释&quot;: &quot;订单主表&quot;,
+    &quot;调度&quot;: &quot;每天 02:00&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;OrderID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;,
+        &quot;注释&quot;: &quot;订单编号&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Amount&quot;,
+        &quot;类型&quot;: &quot;DECIMAL(18,2)&quot;,
+        &quot;注释&quot;: &quot;金额&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;oc&quot;,
+      &quot;源表&quot;: &quot;Orders&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;表注释&quot;: &quot;订单主表&quot;,
+      &quot;源系统&quot;: &quot;订单中心&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;02:00&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    }
+  }
+}</pre></details><details><summary>C-13#41　仅编码时允许补充清单中的名称和连接</summary><p>系统编码必须为 uc。名称和连接若由清单补充，只能是用户中心和 etl_user_center。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;,
+      &quot;源系统&quot;: &quot;用户中心&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#42　清单连接为空，不猜数据源</summary><p>清单连接为空，不猜数据源</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 msgc。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;msgc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;msgc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;源系统&quot;: &quot;消息中心&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#43　AS400 多个连接，不擅自选库</summary><p>AS400 多个连接，不擅自选库</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 as400，子系统编码 rules。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;as400&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;AS400&quot;: {
+      &quot;子系统编码&quot;: &quot;rules&quot;,
+      &quot;含加密字段&quot;: false
+    }
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;as400&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;AS400&quot;: {
+        &quot;子系统编码&quot;: &quot;rules&quot;,
+        &quot;含加密字段&quot;: false
+      },
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#46　小时全量无周期窗口</summary><p>小时全量无周期窗口</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc。源表 Users，全量同步，调度 小时级 0 10 * * * ?。全表字段 ID BIGINT、Region STRING。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;小时级 0 10 * * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;小时级&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 * * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;每天&quot;,
+        &quot;每日&quot;,
+        &quot;天级&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#48　多字段周期窗口原样保留</summary><p>取数条件完整保留两个时间字段、括号及 OR 组合，不拆成同步范围。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc，源表 Events，增量同步，合并键 ID，小时级调度 0 15 * * * ?。全部字段 ID BIGINT、Region STRING、CreatedAt TIMESTAMP、UpdatedAt TIMESTAMP。增量字段 CreatedAt、UpdatedAt，已确认完整周期窗口 (CreatedAt &gt;= :start AND CreatedAt &lt; :end) OR (UpdatedAt &gt;= :start AND UpdatedAt &lt; :end)。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Events&quot;,
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;小时级 0 15 * * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;CreatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;合并键&quot;: [
+      &quot;ID&quot;
+    ],
+    &quot;增量字段&quot;: [
+      &quot;CreatedAt&quot;,
+      &quot;UpdatedAt&quot;
+    ],
+    &quot;取数条件&quot;: &quot;(CreatedAt &gt;= :start AND CreatedAt &lt; :end) OR (UpdatedAt &gt;= :start AND UpdatedAt &lt; :end)&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Events&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;ID&quot;
+      ],
+      &quot;增量字段&quot;: [
+        &quot;CreatedAt&quot;,
+        &quot;UpdatedAt&quot;
+      ],
+      &quot;待补项&quot;: [],
+      &quot;取数条件&quot;: &quot;(CreatedAt &gt;= :start AND CreatedAt &lt; :end) OR (UpdatedAt &gt;= :start AND UpdatedAt &lt; :end)&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;小时级&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 * * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;每天&quot;,
+        &quot;每日&quot;,
+        &quot;天级&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#50　同时缺系统、方式、调度及字段</summary><p>源表已知。系统编码、同步方式、调度由需求方确认，字段由平台核实。核对每个缺项与对应状态。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;仅确定源表为 Users。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;系统编码&quot;,
+        &quot;待确认事项&quot;: &quot;请确认系统编码？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      },
+      {
+        &quot;缺项&quot;: &quot;同步方式&quot;,
+        &quot;待确认事项&quot;: &quot;请确认同步方式？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      },
+      {
+        &quot;缺项&quot;: &quot;调度&quot;,
+        &quot;待确认事项&quot;: &quot;请确认调度？&quot;,
+        &quot;状态&quot;: &quot;待需求方确认&quot;
+      },
+      {
+        &quot;缺项&quot;: &quot;字段&quot;,
+        &quot;待确认事项&quot;: &quot;核实全表字段名和类型。&quot;,
+        &quot;状态&quot;: &quot;待平台核实&quot;
+      }
+    ]
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;源表&quot;: &quot;Users&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;系统编码&quot;,
+      &quot;调度&quot;,
+      &quot;同步方式&quot;,
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;字段&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: &quot;系统编码&quot;,
+          &quot;状态&quot;: &quot;待需求方确认&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;同步方式&quot;,
+          &quot;状态&quot;: &quot;待需求方确认&quot;
+        },
+        {
+          &quot;缺项&quot;: &quot;调度&quot;,
+          &quot;状态&quot;: &quot;待需求方确认&quot;
+        },
+        {
+          &quot;缺项&quot;: {
+            &quot;one_of&quot;: [
+              &quot;字段&quot;,
+              &quot;字段清单&quot;
+            ]
+          },
+          &quot;状态&quot;: &quot;待平台核实&quot;
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#51　指定数据源、目标表和历史数据量单位</summary><p>指定数据源、目标表原样保留，历史数据量保留数量和单位，不推导增量条件。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc，数据源 etl_user_center。源表 Users 全量同步至目标表 ods_users_vip，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。历史数据量 12 万行。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;数据量&quot;: {
+      &quot;历史数据量&quot;: &quot;12 万行&quot;
+    },
+    &quot;数据源&quot;: &quot;etl_user_center&quot;,
+    &quot;目标表&quot;: &quot;ods_users_vip&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;数据量&quot;: {
+        &quot;历史数据量&quot;: &quot;12 万行&quot;
+      },
+      &quot;待补项&quot;: [],
+      &quot;数据源&quot;: &quot;etl_user_center&quot;,
+      &quot;目标表&quot;: &quot;ods_users_vip&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#53　标题提取 · 保留工单原始标题</summary><p>标题保留“ETL新增任务”，从描述中提取 Users、全量同步及两列字段。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;{\&quot;issue\&quot;: {\&quot;summary\&quot;: \&quot;ETL新增任务\&quot;}, \&quot;description\&quot;: \&quot;系统编码 uc。源表 Users，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。\&quot;}&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;标题&quot;: &quot;ETL新增任务&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;标题&quot;: &quot;ETL新增任务&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#54　更正源表 · 未给新表字段</summary><p>以 Users 为准，省略字段数组，将新表字段清单列为待补项，不沿用 OldUsers 的字段。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;{\&quot;description\&quot;: \&quot;系统编码 uc。源表 OldUsers，全量同步，调度 0 10 0 * * ?。全表字段 ID BIGINT、Region STRING。\&quot;, \&quot;comments\&quot;: [{\&quot;body\&quot;: \&quot;申请人更正：源表 OldUsers 作废，最终只同步 Users。\&quot;}]}&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Users&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;调度&quot;: &quot;0 10 0 * * ?&quot;,
+    &quot;待补项&quot;: [
+      {
+        &quot;缺项&quot;: &quot;字段&quot;,
+        &quot;已知信息&quot;: &quot;源表已由 OldUsers 更正为 Users，尚未提供 Users 的字段清单。&quot;,
+        &quot;待确认事项&quot;: &quot;请核实 Users 表的完整字段名和类型。&quot;,
+        &quot;状态&quot;: &quot;待平台核实&quot;
+      }
+    ]
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Users&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;字段&quot;,
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 10 0 * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;小时级&quot;,
+        &quot;每小时&quot;,
+        &quot;按小时&quot;
+      ]
+    },
+    &quot;array_match&quot;: {
+      &quot;待补项&quot;: [
+        {
+          &quot;缺项&quot;: {
+            &quot;one_of&quot;: [
+              &quot;字段&quot;,
+              &quot;字段清单&quot;
+            ]
+          }
+        }
+      ]
+    }
+  }
+}</pre></details><details><summary>C-13#55　完整取数条件 · 不强求另填增量字段</summary><p>同步范围与取数条件分列，窗口已有 UpdatedAt，不要求再提供增量字段。增量字段可省略，若返回只能为 UpdatedAt。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;系统编码 uc，源表 Events，增量同步，合并键 ID，小时级调度 0 15 * * * ?。全部字段 ID BIGINT、Region STRING、CreatedAt TIMESTAMP、UpdatedAt TIMESTAMP。固定范围 Region = &#x27;CN&#x27;，完整周期窗口 UpdatedAt &gt;= :start AND UpdatedAt &lt; :end。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;Events&quot;,
+    &quot;同步方式&quot;: &quot;增量&quot;,
+    &quot;调度&quot;: &quot;小时级 0 15 * * * ?&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;ID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;Region&quot;,
+        &quot;类型&quot;: &quot;STRING&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;CreatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      },
+      {
+        &quot;字段名&quot;: &quot;UpdatedAt&quot;,
+        &quot;类型&quot;: &quot;TIMESTAMP&quot;
+      }
+    ],
+    &quot;待补项&quot;: [],
+    &quot;合并键&quot;: [
+      &quot;ID&quot;
+    ],
+    &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;,
+    &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :start AND UpdatedAt &lt; :end&quot;
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;Events&quot;,
+      &quot;同步方式&quot;: &quot;增量&quot;,
+      &quot;合并键&quot;: [
+        &quot;ID&quot;
+      ],
+      &quot;待补项&quot;: [],
+      &quot;同步范围&quot;: &quot;Region = &#x27;CN&#x27;&quot;,
+      &quot;取数条件&quot;: &quot;UpdatedAt &gt;= :start AND UpdatedAt &lt; :end&quot;
+    },
+    &quot;absent_keys&quot;: [
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;增量字段&quot;: [
+        &quot;UpdatedAt&quot;
+      ],
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;output_selection&quot;: &quot;last&quot;,
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;小时级&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;cron&quot;: {
+      &quot;调度&quot;: &quot;0 15 * * * ?&quot;
+    },
+    &quot;field_absent&quot;: {
+      &quot;调度&quot;: [
+        &quot;每天&quot;,
+        &quot;每日&quot;,
+        &quot;天级&quot;
+      ]
+    }
+  }
+}</pre></details><details><summary>C-12#1　五次重复核对 MemberList 业务事实</summary><p>五次均核对系统编码、源表、同步方式、调度、字段和待补项。</p><pre>{
+  &quot;输入&quot;: {
+    &quot;需求内容&quot;: &quot;工单类型：ETL新增任务。用户中心（系统编码 uc）的 MemberList 表为会员清单，每天 06:00 全量同步。全表仅含 MemberID，类型 BIGINT，注释为会员编号。&quot;
+  },
+  &quot;预期&quot;: {
+    &quot;结果类型&quot;: &quot;ETL新增任务&quot;,
+    &quot;源系统&quot;: &quot;用户中心&quot;,
+    &quot;系统编码&quot;: &quot;uc&quot;,
+    &quot;源表&quot;: &quot;MemberList&quot;,
+    &quot;同步方式&quot;: &quot;全量&quot;,
+    &quot;表注释&quot;: &quot;会员清单&quot;,
+    &quot;调度&quot;: &quot;每天 06:00&quot;,
+    &quot;字段&quot;: [
+      {
+        &quot;字段名&quot;: &quot;MemberID&quot;,
+        &quot;类型&quot;: &quot;BIGINT&quot;,
+        &quot;注释&quot;: &quot;会员编号&quot;
+      }
+    ],
+    &quot;待补项&quot;: []
+  },
+  &quot;断言&quot;: {
+    &quot;equals&quot;: {
+      &quot;系统编码&quot;: &quot;uc&quot;,
+      &quot;源表&quot;: &quot;MemberList&quot;,
+      &quot;同步方式&quot;: &quot;全量&quot;,
+      &quot;表注释&quot;: &quot;会员清单&quot;,
+      &quot;源系统&quot;: &quot;用户中心&quot;,
+      &quot;待补项&quot;: []
+    },
+    &quot;absent_keys&quot;: [
+      &quot;合并键&quot;,
+      &quot;增量字段&quot;,
+      &quot;主键&quot;,
+      &quot;数据源编号&quot;,
+      &quot;取数条件&quot;,
+      &quot;AS400&quot;,
+      &quot;数据量&quot;,
+      &quot;同步范围&quot;,
+      &quot;错误码&quot;,
+      &quot;错误说明&quot;,
+      &quot;材料来源&quot;,
+      &quot;出处&quot;
+    ],
+    &quot;optional_equals&quot;: {
+      &quot;数据源&quot;: &quot;etl_user_center&quot;
+    },
+    &quot;validate_schema&quot;: true,
+    &quot;field_contains&quot;: {
+      &quot;调度&quot;: &quot;06:00&quot;
+    },
+    &quot;match_by&quot;: {
+      &quot;字段&quot;: &quot;字段名&quot;
+    },
+    &quot;ignore_paths&quot;: [
+      &quot;字段保护说明&quot;,
+      &quot;调度&quot;,
+      &quot;结果类型&quot;
+    ]
+  }
+}</pre></details></details></main></html>

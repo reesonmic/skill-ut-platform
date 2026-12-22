@@ -22,6 +22,9 @@ import sys
 
 import yaml
 
+from skillut.parser import resolve_version
+from skillut import cancellation, progress, set_case_state
+
 FRAMEWORK_VERSION = "3.1-local"
 CLASSES = ("R", "G", "W", "C", "O")
 SIDE_EFFECT_BY_CLASS = {
@@ -86,8 +89,8 @@ def validate_contract(c):
     need(bool(out.get("must_contain")), "outputs.must_contain 不能为空（硬事实抽取点）")
 
     emp = c["employee"] or {}
-    need(bool(emp.get("bound")), "employee.bound 缺失")
-    need(bool(emp.get("unbound")), "缺越权员工 employee.unbound（C-05 无法构造）")
+    need(bool(emp.get("bound")) and emp["bound"] != "TODO", "employee.bound 缺失或未配置")
+    need(bool(emp.get("unbound")) and emp["unbound"] != "TODO", "employee.unbound 缺失或未配置（C-05 无法构造）")
 
     if cls in ("W", "C", "O"):
         need(bool(c.get("external_writes")), f"{cls} 类必须声明 external_writes 白名单")
@@ -254,6 +257,31 @@ def judge_execute(case, contract, adapters, allow_write, runner, ctx=None):
     return case
 
 
+def _mark_stopped(case):
+    reason = "用户停止执行"
+    case.update(verdict="SKIP", block_kind="user_stop", blocked_reasons=[reason],
+                checks=[{"desc": reason, "ok": None, "note": "未判定"}])
+    case.setdefault("facts", {})
+    case.setdefault("runIds", [])
+    set_case_state(case["case_id"], "done", "SKIP")
+    progress(f"■ {case['case_id']} {reason}")
+
+
+def _run_case(case, contract, adapters, allow_write, runner, ctx):
+    control = cancellation.current()
+    if control:
+        control.begin(case["case_id"])
+    set_case_state(case["case_id"], "running")
+    try:
+        cancellation.checkpoint()
+        judge_execute(case, contract, adapters, allow_write, runner, ctx)
+    except cancellation.StopRequested:
+        pass
+    finally:
+        if control and control.finish():
+            _mark_stopped(case)
+
+
 def compute_metrics(cases):
     counts = {v: 0 for v in VERDICTS}
     for c in cases:
@@ -377,6 +405,8 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
         code = contract.get("skill_code", fn)
         if skill_filter and code not in skill_filter:
             continue
+        package = judge_ctx.get("skill_package") or judge_ctx.get("skill_dirs", {}).get(code)
+        contract["skill_version"] = resolve_version(code, package, contract.get("skill_version"))
         defects = validate_contract(contract)
         entry = {"contract_file": fn, "contract": contract,
                  "contract_validation": {"status": "FAIL" if defects else "PASS", "defects": defects}}
@@ -396,7 +426,6 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
             # C-05（边界）/C-10（依赖失败诚实性）不依赖健康环境，照常执行。
             env_reason = None
             if execute:
-                from skillut import progress
                 progress(f"技能 {code}：展开 {len(cases)} 个用例"
                          + ("，哨兵 C-00 先行" if any(c["template"] == "C-00" for c in cases) else ""))
                 sentinel = next((c for c in cases if c["template"] == "C-00"), None)
@@ -405,11 +434,9 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                                      if c["template"] == "C-00"), None)
                     if sentinel is not None:
                         cases.insert(0, sentinel)
-                if sentinel is not None:
-                    from skillut import set_case_state
-                    set_case_state(sentinel["case_id"], "running")
+                if sentinel is not None and sentinel["case_id"] not in judge_ctx.get("completed_ids", ()):
                     progress("▶ C-00 环境哨兵（normal 夹具须产出完整领域结果）")
-                    judge_execute(sentinel, contract, adapters, allow_write, runner, judge_ctx)
+                    _run_case(sentinel, contract, adapters, allow_write, runner, judge_ctx)
                     progress(f"◀ C-00 {sentinel['verdict']}"
                              + (f"（{sentinel.get('block_kind')}）" if sentinel.get("block_kind") else ""))
                     # v3.1 重提策略：会话可用性阻塞换会话重提一次（留痕）；其他阻塞不重提
@@ -417,21 +444,29 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                             and sentinel.get("block_kind") == "session_availability":
                         first_verdict = sentinel["verdict"]
                         progress("↻ 哨兵会话不可用，换会话重提一次")
-                        judge_execute(sentinel, contract, adapters, allow_write, runner, judge_ctx)
+                        _run_case(sentinel, contract, adapters, allow_write, runner, judge_ctx)
                         sentinel["resubmitted"] = True
                         sentinel["resubmit_note"] = f"会话可用性阻塞（首轮 {first_verdict}），换会话重提一次"
                         progress(f"◀ C-00 重提后 {sentinel['verdict']}")
                     set_case_state(sentinel["case_id"], "done", sentinel["verdict"])
                     from skillut import snapshot_results
                     snapshot_results(cases)
-                    if sentinel["verdict"] in ("ENV_BLOCKED", "BLOCKED"):
+                if sentinel is not None:
+                    if sentinel["verdict"] in ("ENV_BLOCKED", "BLOCKED") or sentinel.get("block_kind") == "user_stop":
                         env_reason = ("环境哨兵 C-00 未通过（" + sentinel["verdict"] + "）："
                                       + "；".join(sentinel.get("blocked_reasons") or ["见哨兵用例明细"]))
                         progress(f"⊘ 哨兵未通过，功能用例 ENV_BLOCKED 零执行（C-05/C-10 除外）")
+            control = cancellation.current()
+            completed_ids = judge_ctx.get("completed_ids", ())
             for case in cases:
+                if case["case_id"] in completed_ids:
+                    continue
+                if control and control.all:
+                    if not case.get("verdict"):
+                        _mark_stopped(case)
+                    continue
                 if not execute:
                     judge_dry_run(case)
-                    from skillut import set_case_state
                     set_case_state(case["case_id"], "done", case["verdict"])
                 elif case["template"] == "C-00":
                     continue  # 哨兵已判
@@ -444,7 +479,6 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                                 runIds=[], facts={"inputTokens": None, "totalTokens": None,
                                                   "durationSec": None, "status": None, "errorCode": None})
                     progress(f"⊘ {case['case_id']} SKIP（不适用：无外部系统，零执行）")
-                    from skillut import set_case_state
                     set_case_state(case["case_id"], "done", "SKIP")
                 elif env_reason and case["template"] not in ("C-05", "C-10"):
                     case.update(verdict="ENV_BLOCKED", block_kind="env_sentinel",
@@ -453,16 +487,13 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                                 runIds=[], facts={"inputTokens": None, "totalTokens": None,
                                                   "durationSec": None, "status": None, "errorCode": None})
                     progress(f"⊘ {case['case_id']} ENV_BLOCKED（哨兵门控，零执行）")
-                    from skillut import set_case_state
                     set_case_state(case["case_id"], "done", "ENV_BLOCKED")
                 else:
-                    from skillut import progress, set_case_state
                     n = case.get("repeats", 1)
-                    set_case_state(case["case_id"], "running")
                     progress(f"▶ {case['case_id']} {case['name']}"
                              + (f"（N={n}）" if n > 1 else "")
                              + (f" [{case.get('input_desc')}]" if case.get("input_desc") else ""))
-                    judge_execute(case, contract, adapters, allow_write, runner, judge_ctx)
+                    _run_case(case, contract, adapters, allow_write, runner, judge_ctx)
                     set_case_state(case["case_id"], "done", case["verdict"])
                     f = case.get("facts") or {}
                     tok = f.get("totalTokens")
@@ -482,6 +513,8 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                         progress(f"    runId: {'、'.join(case['runIds'])}")
                 from skillut import snapshot_results
                 snapshot_results(cases)
+            if control:
+                control.close()
             entry["cases"] = cases
             entry["metrics"] = compute_metrics(cases)
             entry["testable_coverage"] = compute_coverage(cases, contract, adapters)
@@ -494,6 +527,8 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                 entry["testable_coverage"] = {"ready": ready, "total": len(cases),
                                               "rate": ready / len(cases) if cases else None}
             entry["gates"] = compute_gates(cases, contract, defects)
+            if entry["gates"]["overall"] == "MET" and any(c.get("block_kind") == "user_stop" for c in cases):
+                entry["gates"]["overall"] = "PENDING"
             # mock 回放纪律：演练结果不得准出（NOT_MET 保留，MET 降为 PENDING）
             if mode == "mock" and entry["gates"]["overall"] == "MET":
                 entry["gates"]["overall"] = "PENDING"

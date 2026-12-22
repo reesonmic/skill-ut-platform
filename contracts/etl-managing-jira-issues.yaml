@@ -4,7 +4,6 @@
 # 员工配置：阿泰-上云需求受理员（cloud-request-coordi），依据岗位配置文档，2026-12-16 绑定核实
 skill_code: etl-managing-jira-issues
 skill_name: Jira 工单管理
-skill_version: skill.zip 2026-12-14
 contract_version: '1.0'
 class: W
 side_effect: business_write

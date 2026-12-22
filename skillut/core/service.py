@@ -16,6 +16,7 @@ import render_report
 from skillut import parser as skill_parser
 from skillut.inputs import build_payload
 from skillut.runner import build_runner, clean_error
+from .resume import CheckpointRunner, Paused, new_checkpoint, plan_resume
 from .store import Store, _now
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -77,26 +78,55 @@ class Service:
 
     # ---------------- skills ----------------
     def import_skill(self, path, contract_override=None):
-        """从 skill 包导入；contract_override 用于迁移已评审契约。"""
+        """显式迁移优先。普通重导只更新包和版本，保留工作台契约及用例。"""
         if contract_override is not None:
             contract = contract_override
-            pkg = path
         else:
             parsed = skill_parser.parse_skill(path)
-            contract = self._draft_contract(parsed)
-            pkg = path
-        sid = self.store.upsert_skill(contract, package_path=pkg)
+            code = parsed["skill_code"]
+            existing = self.store.get_skill(code=code)
+            contract = existing["contract"] if existing else None
+            if not existing or self._placeholder_contract(contract):
+                contract = self._local_contract(code) or contract
+            if contract is None:
+                contract = self._draft_contract(parsed)
+            if existing:
+                # sync_cases 会删除并重建所有行，重导不应改变用例 ID 或恢复已移除的用例。
+                return self.store.upsert_skill(contract, package_path=path)
+        sid = self.store.upsert_skill(contract, package_path=path)
         self.sync_cases(sid)
         return sid
 
+    @staticmethod
+    def _placeholder_contract(contract):
+        employee = contract.get("employee") or {}
+        return (contract.get("contract_version") == "0.1-draft"
+                and contract.get("reviewed") is False
+                and all(contract.get(k) == "TODO" for k in
+                        ("class", "side_effect", "risk", "priority", "owner"))
+                and employee.get("bound") == employee.get("unbound") == "TODO"
+                and contract.get("systems") == ["TODO"]
+                and (contract.get("cleanup") or {}).get("strategy") == "TODO")
+
+    @staticmethod
+    def _local_contract(code):
+        if not code or os.path.basename(code) != code or code in (".", ".."):
+            raise ValueError("技能编码必须是文件名")
+        filename = os.path.join(ROOT, "contracts", code + ".yaml")
+        if not os.path.isfile(filename):
+            return None
+        with open(filename, encoding="utf-8") as f:
+            contract = yaml.safe_load(f)
+        if not isinstance(contract, dict) or contract.get("skill_code") != code:
+            raise ValueError(f"契约编码与技能不一致：{code}")
+        return contract
+
     def _draft_contract(self, parsed):
-        # 复用 parser 的草稿生成逻辑（与 CLI parse 一致）
-        import io
         from skillut.parser import emit_draft
-        tmp = tempfile.mkdtemp()
-        draft, _, _ = emit_draft(parsed, tmp)
-        with open(draft, encoding="utf-8") as f:
-            return yaml.safe_load(f)
+        with tempfile.TemporaryDirectory() as tmp:
+            draft, _, _ = emit_draft(parsed, tmp)
+            with open(draft, encoding="utf-8") as f:
+                return yaml.safe_load(f)
 
     def list_skills(self):
         return self.store.list_skills()
@@ -151,6 +181,9 @@ class Service:
     def delete_case(self, case_id):
         self.store.delete_case(case_id)
 
+    def delete_cases(self, skill_id, case_ids):
+        return self.store.delete_cases(skill_id, case_ids)
+
     def upload_cases(self, skill_id, cases, origin="excel"):
         ids = []
         for c in cases:
@@ -191,22 +224,53 @@ class Service:
         return {"ok": False, "stage": "health", "message": clean_error(err or "健康检查失败")}
 
     # ---------------- execution ----------------
+    def resume_plan(self, execution):
+        return plan_resume(execution, self.store, _row_to_case)
+
     def run_test(self, skill_id, case_filter=None, mode="execute", allow_write=False,
-                 execute=True, runner_kind="chat", doctor=None, exec_id=None, case_keys=None):
+                 execute=True, runner_kind="chat", doctor=None, exec_id=None, case_keys=None,
+                 resume_chat=None, resume_plan=None):
         skill = self.store.get_skill(skill_id)
         if not skill:
             raise ValueError(f"skill {skill_id} 不存在")
         contract = skill["contract"]
         code = contract["skill_code"]
-        rows = self.store.list_cases(skill_id)
-        override = [_row_to_case(r) for r in rows]
-        if case_keys:
-            override = [c for c in override if c["case_id"] in set(case_keys)]
-        elif case_filter:
-            override = [c for c in override if c["template"] in set(case_filter)]
+        if resume_plan:
+            checkpoint = resume_plan.checkpoint
+            if new_checkpoint(skill, resume_plan.cases, runner_kind)["definition"] != checkpoint["definition"]:
+                raise ValueError("技能契约已变更，请重新发起测试。")
+            override = [resume_plan.completed.get(c["case_id"], c) for c in resume_plan.cases]
+        else:
+            override = [_row_to_case(r) for r in self.store.list_cases(skill_id)]
+            if case_keys:
+                override = [c for c in override if c["case_id"] in set(case_keys)]
+            elif case_filter:
+                override = [c for c in override if c["template"] in set(case_filter)]
+            checkpoint = new_checkpoint(skill, override, runner_kind)
+        # 仅供服务切换时接管同一条只读测试，已判定的前缀和已发送的会话都不能重提。
+        completed = list(resume_plan.completed.values()) if resume_plan else []
+        if resume_chat:
+            previous = self.store.get_execution(exec_id)
+            if (not previous or previous["skill_id"] != skill_id or runner_kind != "chat"
+                    or not execute or mode != "execute" or allow_write or contract["class"] != "R"
+                    or previous["mode"] != mode or previous["allow_write"]
+                    or previous["status"] not in ("running", "failed")):
+                raise ValueError("只允许接管原执行中的只读会话")
+            completed = previous["results"] or []
+            keys = [c["case_id"] for c in override]
+            active, session_id = resume_chat
+            if (not session_id or keys != json.loads(previous["case_filter_json"] or "[]")
+                    or len(completed) >= len(keys) or keys[len(completed)] != active
+                    or any(not c.get("verdict") for c in completed)
+                    or keys[:len(completed)] != [c["case_id"] for c in completed]
+                    or override[len(completed)]["template"] in ("C-00", "C-04", "C-05", "C-08", "C-11", "C-12")):
+                raise ValueError("原执行进度与当前用例不一致，拒绝重复提交")
+            override[:len(completed)] = completed
+            checkpoint["sessions"][active] = [session_id]
         if exec_id is None:
             exec_id = self.store.create_execution(skill_id, mode, allow_write, case_keys or case_filter)
-        self.store.update_execution(exec_id, status="running")
+        self.store.update_execution(exec_id, status="running", error=None, finished_at=None,
+                                    checkpoint=checkpoint, metrics=None, gates=None)
         tmpdir = tempfile.mkdtemp(prefix="skillut_run_")
         cdir = os.path.join(tmpdir, "contracts")
         os.makedirs(cdir)
@@ -223,11 +287,25 @@ class Service:
             skill_dirs[code] = pkg
         elif os.path.isdir(os.path.join(ROOT, "skills", code)):
             skill_dirs[code] = os.path.join(ROOT, "skills", code)
-        ctx = {"skill_dirs": skill_dirs}
+        ctx = {"skill_dirs": skill_dirs, "skill_package": pkg}
         try:
-            from skillut import init_cases, set_log_context
+            from skillut import init_cases, progress, set_case_state, set_log_context
             set_log_context(exec_id)
             init_cases(exec_id, override)
+            if resume_chat or resume_plan:
+                for c in completed:
+                    set_case_state(c["case_id"], "done", c["verdict"])
+                ctx["completed_ids"] = {c["case_id"] for c in completed}
+            if resume_chat:
+                progress(f"服务切换，保留 {len(completed)} 条已完成结果，继续查询 {active} 原会话")
+            if resume_plan:
+                self._persist_partial(exec_id, completed)
+                progress(f"断点继续：保留 {len(completed)} 条结果，从 {resume_plan.pending[0]} "
+                         f"继续执行 {len(resume_plan.pending)} 条用例")
+            if (execute and mode == "execute" and runner_kind in ("chat", "winnexo")
+                    and contract["class"] in ("R", "G") and not allow_write):
+                runner = CheckpointRunner(runner, checkpoint,
+                                          lambda: self.store.update_execution(exec_id, checkpoint=checkpoint))
             results = harness.run(cdir, COMMON_CASES, out, with_optional=True, execute=execute,
                                   allow_write=allow_write, runner=runner, mode=mode, doctor=doctor,
                                   skill_filter={code}, case_filter=set(case_filter) if case_filter else None,
@@ -241,12 +319,22 @@ class Service:
             token_total = sum(c["facts"].get("totalTokens") or 0 for c in cases)
             duration_total = round(sum((c.get("timing") or {}).get("total_sec") or 0 for c in cases), 1)
             # 状态语义：有真实判定才算 done；全阻塞=blocked；执行通道报错=error；异常=failed
-            if mode == "dry-run":
+            defects = entry["contract_validation"]["defects"]
+            from skillut.cancellation import current
+            if current() and current().all:
+                status, err_summary = "stopped", "用户停止了本次执行"
+            elif defects:
+                status, err_summary = "blocked", "契约校验未通过：" + "；".join(defects)
+            elif not cases:
+                status, err_summary = "blocked", "没有匹配的测试用例，请检查所选编号"
+            elif mode == "dry-run":
                 status, err_summary = "done", None
             else:
                 real = [c for c in cases if c["verdict"] in ("PASS", "FAIL", "SMOKE")]
                 if real:
                     status, err_summary = "done", None
+                elif any(c.get("block_kind") == "user_stop" for c in cases):
+                    status, err_summary = "stopped", "用户停止了用例"
                 elif any(c.get("block_kind") == "execution_channel" for c in cases):
                     status = "error"
                     err_summary = next((c["blocked_reasons"][0] for c in cases if c.get("blocked_reasons")),
@@ -259,6 +347,9 @@ class Service:
                 exec_id, status=status, finished_at=_now(), results=cases,
                 metrics=entry["metrics"], gates=entry["gates"], report_html=report_html,
                 token_total=token_total, duration_total=duration_total, error=err_summary)
+        except Paused as e:
+            progress(f"暂停执行：{e}")
+            self.store.update_execution(exec_id, status="paused", error=str(e), finished_at=_now())
         except Exception as e:
             self.store.update_execution(exec_id, status="failed", finished_at=_now(), error=str(e))
             raise
@@ -283,6 +374,11 @@ class Service:
             return None
         res_map = {c["case_id"]: c for c in (e.get("results") or [])}
         cases = get_cases(exec_id)
+        checkpoint = e.get("checkpoint") or {}
+        if e["status"] in ("paused", "failed") and checkpoint.get("keys"):
+            names = {r["case_key"]: r["name"] for r in self.list_cases(e["skill_id"])}
+            cases = [{"case_id": key, "name": names.get(key), "template": key.split("#")[0],
+                      "status": "done" if key in res_map else "pending"} for key in checkpoint["keys"]]
         if not cases and e.get("results"):
             cases = [{"case_id": c["case_id"], "name": c.get("name"), "template": c.get("template"),
                       "status": "done", "verdict": c["verdict"]} for c in e["results"]]
@@ -301,10 +397,11 @@ class Service:
                 pct = None
             else:
                 dur, pct = None, 0
-            rids = r.get("runIds") or []
+            rids = r.get("runIds") or checkpoint.get("sessions", {}).get(c["case_id"], [])
             out.append({
                 "case_id": c["case_id"], "name": c.get("name"), "template": c.get("template"),
                 "status": status, "verdict": c.get("verdict") or r.get("verdict"),
+                "stopped": r.get("block_kind") == "user_stop",
                 "percent": pct, "duration_sec": dur,
                 "chat_url": self._chat_url(rids[0]) if rids else None,
                 "chat_urls": [self._chat_url(x) for x in rids if x],

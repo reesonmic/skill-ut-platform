@@ -1,0 +1,16 @@
+<style>
+  .report-download {
+    float:right; display:inline-flex; align-items:center; gap:6px;
+    margin:2px 0 8px 12px; padding:6px 14px; border-radius:4px;
+    background:#1F4E79; color:white; text-decoration:none; font-size:14px;
+  }
+  .report-download:hover {background:#2c5f8a}
+  @media print {.report-download {display:none}}
+</style>
+<a class="report-download" href="{{ url_for('execution_report', exec_id=exec_id, download=1) }}" download>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+  </svg>
+  下载 HTML
+</a>

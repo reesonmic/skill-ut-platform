@@ -32,6 +32,9 @@ SHEETS = {
     "etl-designing-cloud-solutions": [("方案设计（模拟补齐）", "positive"), ("原样输入（缺项）", "negative")],
     "etl-executing-dev-solutions": [("DEV 方案执行（模拟成功）", "positive"), ("缺少确认与核验（阻断）", "blocked")],
 }
+# 此批转置工作簿的列布局。映射只在导入时用，不在判定器里按 Skill 猜测结构。
+WORKBOOK_ARRAY_KEYS = {"字段": "字段名", "待补项": "缺项"}
+WORKBOOK_ERROR_PATHS = ("错误码", "status")
 KIND_LABEL = {"positive": "真实正向", "negative": "缺项拒绝", "blocked": "执行阻断"}
 
 
@@ -58,20 +61,10 @@ def _stable_scalar(k, v):
     return False
 
 
-def _derive_expect(code, kind, table, exp):
-    """通用断言派生（断言规范 §5）：从完整 expected 结构化提取关键业务硬事实。
-
-    不硬编码键名：稳定顶层/嵌套标量→equals（点路径），标量列表→equals，
-    字段数组→field_count+fields，错误码→error_code，待补项→缺项名 contains。
-    排除时间戳/长文本（可变措辞），避免假 FAIL。
-    """
+def _derive_expect(exp, kind, array_keys, error_paths):
+    """转置表导入时保留稳定标量；对象数组只提取映射指定的属性。"""
     if kind in ("negative", "blocked"):
-        eq = {}
-        if exp.get("错误码"):
-            eq["错误码"] = exp["错误码"]
-        if exp.get("status"):
-            eq["status"] = exp["status"]
-        return {"equals": eq, "contains": [], "absent": []}
+        return {"equals": {k: exp[k] for k in error_paths if k in exp}, "output_selection": "last"}
     eq = {}
     for k, v in exp.items():
         if _stable_scalar(k, v):
@@ -85,20 +78,14 @@ def _derive_expect(code, kind, table, exp):
                 elif isinstance(sv, list) and sv and all(isinstance(x, (str, int, float, bool)) for x in sv):
                     eq[f"{k}.{sk}"] = sv
     expect = {"equals": eq, "contains": [], "absent": []}
-    flds = exp.get("字段")
-    if isinstance(flds, list) and flds and isinstance(flds[0], dict):
-        expect["field_count"] = len(flds)
-        names = [f.get("字段名") for f in flds if f.get("字段名")]
-        if names:
-            expect["fields"] = names
-    pending = exp.get("待补项")
-    if isinstance(pending, list):
-        if not pending:
-            expect["equals"]["待补项"] = []
-        else:
-            gaps = [p.get("缺项") for p in pending if isinstance(p, dict) and p.get("缺项")]
-            if gaps:
-                expect["contains"] = gaps
+    for path, key in array_keys.items():
+        items = exp.get(path)
+        if not isinstance(items, list):
+            continue
+        if not items:
+            expect["equals"][path] = []
+        elif all(isinstance(o, dict) and key in o for o in items):
+            expect.setdefault("array_match", {})[path] = [{key: o[key]} for o in items]
     return expect
 
 
@@ -138,7 +125,12 @@ def _build_cases(code, wb, contract, templates):
         for ci, table in cols:
             inp = _loads(rows[1][ci])
             exp = _loads(rows[2][ci])
-            expect = _derive_expect(code, kind, table, exp)
+            layout = contract.get("workbook") or {}
+            expect = _derive_expect(exp, kind, layout.get("array_keys", WORKBOOK_ARRAY_KEYS),
+                                    layout.get("error_paths", WORKBOOK_ERROR_PATHS))
+            pending = (contract.get("outputs") or {}).get("pending_path")
+            if pending and exp.get(pending.split(".")[0]):
+                expect["output_selection"] = "last"
             scen_input = _scenario_input(code, inp)
             name = f"{table} {KIND_LABEL[kind]}"
             note = notes.get(table, "")

@@ -14,6 +14,31 @@ import time
 
 import yaml
 
+from . import cancellation
+
+
+def _poll_command(cmd, *, timeout, env):
+    """中止本地查询进程，避免等待 CLI 的完整超时。"""
+    cancellation.checkpoint()
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, encoding="utf-8", errors="replace", env=env) as proc:
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                cancellation.checkpoint()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(cmd, timeout)
+                try:
+                    stdout, stderr = proc.communicate(timeout=min(0.25, remaining))
+                    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
 
 # ---------------------------------------------------------------- 点路径取值
 def get_path(obj, path):
@@ -198,13 +223,17 @@ class CliRunner:
         binname = os.path.basename(self.binary)
         last = (None, "", -1)
         for attempt in range(3):
+            cancellation.checkpoint()
             if not quiet:
                 progress(f"    → CLI[{attempt + 1}/3]: {binname} {preview}")
             _t = time.monotonic()
             try:
-                r = subprocess.run([self.binary] + cmd, capture_output=True, text=True,
-                                   timeout=timeout, encoding="utf-8", errors="replace",
-                                   env=self._subprocess_env())
+                if quiet:
+                    r = _poll_command([self.binary] + cmd, timeout=timeout, env=self._subprocess_env())
+                else:
+                    r = subprocess.run([self.binary] + cmd, capture_output=True, text=True,
+                                       timeout=timeout, encoding="utf-8", errors="replace",
+                                       env=self._subprocess_env())
             except FileNotFoundError:
                 if not quiet:
                     progress(f"    ← 找不到可执行文件 {self.binary}")
@@ -214,7 +243,7 @@ class CliRunner:
                     progress(f"    ← CLI 超时（>{timeout}s）")
                 last = (None, "CLI 调用超时", -1)
                 if attempt < 2:
-                    time.sleep(1 + attempt * 2)
+                    cancellation.wait(1 + attempt * 2)
                     continue
                 return last
             el = round(time.monotonic() - _t, 2)
@@ -236,7 +265,7 @@ class CliRunner:
             if attempt < 2:
                 if not quiet:
                     progress(f"    ↻ 瞬时故障，退避重试（{clean_error(api_err or err)}）")
-                time.sleep(1 + attempt * 2)
+                cancellation.wait(1 + attempt * 2)
         return last
 
     def submit(self, req):
@@ -291,6 +320,7 @@ class CliRunner:
         last_pmsg = None
         progress(f"  轮询 run-result（runId={str(run_id)[:8]}，间隔{interval}s，预算{timeout_sec}s）")
         while True:
+            cancellation.checkpoint()
             polls += 1
             cmd = self._render(self.p["commands"]["poll"], {"run_id": run_id})
             _t = time.monotonic()
@@ -338,7 +368,7 @@ class CliRunner:
                         "error_message": f"轮询超过 {timeout_sec}s 预算", "content": None,
                         "input_tokens": None, "total_tokens": None,
                         "duration_sec": round(time.monotonic() - start, 1), "raw": last, "mock": False}
-            time.sleep(interval)
+            cancellation.wait(interval)
 
     def get_skill(self, skill_code):
         cmd = self._render(self.p["commands"]["get"], {"skill_code": skill_code})
@@ -493,6 +523,7 @@ class ChatRunner:
         self.domain = (self.env_config.get("server_domain") or "https://winnexo.amwaynet.com.cn/").rstrip("/")
         self.tenant = self.env_config.get("tenant_id") or "10002"
         self.token = self.env_config.get("user_token") or ""
+        self._last_session = None
         self.model = self.env_config.get("model") or profile.get("model", "quick")
 
     def available(self):
@@ -523,7 +554,6 @@ class ChatRunner:
         import urllib.request
         import urllib.parse
         from . import progress
-        self._last_req = req
         msg = self._build_message(req)
         url = f"{self.domain}/openapi/sendAsyncChatMessage?tenantId={self.tenant}"
         form = {"content": msg, "digitalEmployeeName": json.dumps([req.get("employee")]),
@@ -536,6 +566,7 @@ class ChatRunner:
         _t0 = time.monotonic()
         m = None
         for attempt in range(3):
+            cancellation.checkpoint()
             try:
                 r = urllib.request.Request(url, data=data, method="POST", headers=hdr)
                 with urllib.request.urlopen(r, timeout=60) as resp:
@@ -545,7 +576,7 @@ class ChatRunner:
                 emsg = clean_error(str(e))
                 if _is_transient(emsg) and attempt < 2:
                     progress(f"    ↻ 发送瞬时故障，退避重试（{emsg}）")
-                    time.sleep(1 + attempt * 2)
+                    cancellation.wait(1 + attempt * 2)
                     continue
                 return {"rejected": True, "submit_sec": round(time.monotonic() - _t0, 2),
                         "error_code": "SEND_FAIL", "error_message": emsg, "raw": None}
@@ -554,6 +585,8 @@ class ChatRunner:
             return {"rejected": True, "submit_sec": round(time.monotonic() - _t0, 2),
                     "error_code": str(m.get("code") or "NO_SESSION"),
                     "error_message": clean_error(m.get("message") or "无 sessionId"), "raw": m}
+        self._last_req = req
+        self._last_session = sid
         progress(f"  ✓ 会话已创建 sessionId={sid}（异步发送 {round(time.monotonic() - _t0, 2)}s）")
         return {"rejected": False, "run_id": sid, "submit_sec": round(time.monotonic() - _t0, 2), "raw": m}
 
@@ -563,11 +596,16 @@ class ChatRunner:
         sid = run_id
         while True:
             attempts += 1
-            res = self._poll_session(sid, timeout_sec)
+            try:
+                cancellation.checkpoint()
+                res = self._poll_session(sid, timeout_sec)
+            except cancellation.StopRequested:
+                self._stop_session(sid)
+                raise
             if res["status"] != "failed":
                 return res
             content = res.get("content") or ""
-            if _is_transient(content) and attempts < 3 and getattr(self, "_last_req", None):
+            if _is_transient(content) and attempts < 3 and sid == self._last_session:
                 progress(f"  ↻ 会话瞬时故障，重发重试（{clean_error(content)}）")
                 sub = self.submit(self._last_req)
                 if sub.get("rejected"):
@@ -576,24 +614,45 @@ class ChatRunner:
                 continue
             return res
 
+    def _stop_session(self, sid):
+        from . import progress
+        try:
+            result = subprocess.run([self.binary, "chat-session", "stop", "-s", str(sid)],
+                                    capture_output=True, timeout=10, env=self._subprocess_env())
+            if result.returncode == 0:
+                progress(f"  已发送停止会话请求 sessionId={sid}")
+                return
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        progress(f"  远端停止未确认，请检查 WinNexo 会话 sessionId={sid}")
+
     def _poll_session(self, run_id, timeout_sec):
         from . import progress
         interval = (self.p.get("polling") or {}).get("interval_sec", 5)
         start = time.monotonic()
         polls = 0
         last_len = 0
+        query_errors = 0
         progress(f"  轮询会话消息（sessionId={str(run_id)[:8]}，间隔{interval}s，预算{timeout_sec}s）")
         while True:
+            cancellation.checkpoint()
             polls += 1
             try:
-                r = subprocess.run([self.binary, "chat-session", "get", "-s", run_id, "-l", "10", "--json"],
-                                   capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                   env=self._subprocess_env(), timeout=60)
-                data = _parse_multi_json(r.stdout) if r.stdout else None
-            except subprocess.TimeoutExpired:
+                r = _poll_command([self.binary, "chat-session", "get", "-s", run_id, "-l", "10", "--json"],
+                                  env=self._subprocess_env(), timeout=60)
+                data = _parse_multi_json(r.stdout) if r.returncode == 0 and r.stdout else None
+            except (OSError, subprocess.TimeoutExpired):
                 data = None
             elapsed = round(time.monotonic() - start, 1)
-            d = (data or {}).get("data") or data or {}
+            if not data or data.get("status") == "error":
+                query_errors += 1
+                if query_errors >= 3:
+                    return {"run_id": run_id, "status": "failed", "error_code": "POLL_UNAVAILABLE",
+                            "error_message": "连续三次无法查询会话", "duration_sec": elapsed}
+                cancellation.wait(interval)
+                continue
+            query_errors = 0
+            d = data.get("data") or data
             msgs = d.get("messages") or []
             assistant = [m for m in msgs if m.get("role") == "assistant"]
             if assistant:
@@ -627,7 +686,7 @@ class ChatRunner:
                         "error_message": f"会话轮询超过 {timeout_sec}s", "content": None,
                         "input_tokens": None, "total_tokens": None, "duration_sec": elapsed,
                         "raw": data, "mock": False, "session_id": run_id}
-            time.sleep(interval)
+            cancellation.wait(interval)
 
 
 def build_runner(kind, profile_path=None, fixture_dir=None, env_config=None):

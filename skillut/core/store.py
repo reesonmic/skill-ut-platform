@@ -10,6 +10,8 @@ import sqlite3
 import threading
 import time
 
+from ..parser import resolve_version
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS skills (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,6 +49,7 @@ CREATE TABLE IF NOT EXISTS executions (
     mode TEXT,
     allow_write INTEGER DEFAULT 0,
     case_filter_json TEXT,
+    checkpoint_json TEXT,
     started_at TEXT,
     finished_at TEXT,
     results_json TEXT,
@@ -91,6 +94,10 @@ class Store:
         if "expected_json" not in cols:
             self._conn.execute("ALTER TABLE test_cases ADD COLUMN expected_json TEXT")
             self._conn.commit()
+        cols = [r[1] for r in self._conn.execute("PRAGMA table_info(executions)")]
+        if "checkpoint_json" not in cols:
+            self._conn.execute("ALTER TABLE executions ADD COLUMN checkpoint_json TEXT")
+            self._conn.commit()
 
     def _exec(self, sql, args=()):
         with self._lock:
@@ -121,6 +128,8 @@ class Store:
     def upsert_skill(self, contract, package_path=None):
         code = contract["skill_code"]
         now = _now()
+        version = resolve_version(code, package_path, contract.get("skill_version"))
+        contract = dict(contract, skill_version=version)
         cj = json.dumps(contract, ensure_ascii=False)
         existing = self._query("SELECT id FROM skills WHERE code=?", (code,))
         if existing:
@@ -137,8 +146,18 @@ class Store:
             sid = cur.lastrowid
         return sid
 
+    @staticmethod
+    def _refresh_version(row):
+        version = resolve_version(row["code"], row["package_path"], row["version"])
+        if version != row["version"]:
+            row["version"] = version
+            contract = json.loads(row["contract_json"])
+            contract["skill_version"] = version
+            row["contract_json"] = json.dumps(contract, ensure_ascii=False)
+        return row
+
     def list_skills(self):
-        return self._query("SELECT * FROM skills ORDER BY code")
+        return [self._refresh_version(row) for row in self._query("SELECT * FROM skills ORDER BY code")]
 
     def get_skill(self, skill_id=None, code=None):
         if skill_id is not None:
@@ -147,7 +166,7 @@ class Store:
             r = self._query("SELECT * FROM skills WHERE code=?", (code,))
         if not r:
             return None
-        s = r[0]
+        s = self._refresh_version(r[0])
         s["contract"] = json.loads(s["contract_json"])
         return s
 
@@ -224,6 +243,16 @@ class Store:
     def delete_case(self, case_id):
         self._exec("DELETE FROM test_cases WHERE id=?", (case_id,))
 
+    def delete_cases(self, skill_id, case_ids):
+        # 同一事务内检查删除数量。旧页面的 ID 失效或跨技能时整批回滚。
+        with self._lock, self._conn:
+            cur = self._conn.executemany(
+                "DELETE FROM test_cases WHERE skill_id=? AND id=?",
+                ((skill_id, cid) for cid in case_ids))
+            if cur.rowcount != len(case_ids):
+                raise ValueError("用例列表已变化，本次未删除任何用例。请刷新后重新选择。")
+            return cur.rowcount
+
     # ---------------- executions ----------------
     def create_execution(self, skill_id, mode, allow_write, case_filter):
         cur = self._exec("INSERT INTO executions(skill_id,status,mode,allow_write,case_filter_json,started_at) "
@@ -235,7 +264,7 @@ class Store:
     def update_execution(self, exec_id, **fields):
         sets, args = [], []
         for k, v in fields.items():
-            if k in ("results", "metrics", "gates"):
+            if k in ("results", "metrics", "gates", "checkpoint"):
                 sets.append(f"{k}_json=?"); args.append(json.dumps(v, ensure_ascii=False) if v is not None else None)
             else:
                 sets.append(f"{k}=?"); args.append(v)
@@ -249,7 +278,23 @@ class Store:
         e = r[0]
         for k in ("results", "metrics", "gates"):
             e[k] = json.loads(e[f"{k}_json"]) if e.get(f"{k}_json") else None
+        e["checkpoint"] = json.loads(e.pop("checkpoint_json") or "null")
         return e
+
+    def legacy_runner(self, exec_id):
+        rows = self._query("SELECT line FROM execution_logs WHERE exec_id=? AND "
+                           "(line LIKE '[__:__:__]   发送会话消息%' OR line LIKE '[__:__:__]   提交 skill run%') "
+                           "ORDER BY seq LIMIT 1", (exec_id,))
+        if rows:
+            return "chat" if "发送会话消息" in rows[0]["line"] else "winnexo"
+        return None
+
+    def claim_resume(self, execution):
+        cur = self._exec("UPDATE executions SET status='pending', finished_at=NULL, error=NULL "
+                         "WHERE id=? AND status=? AND finished_at IS ?",
+                         (execution["id"], execution["status"], execution["finished_at"]))
+        if cur.rowcount != 1:
+            raise ValueError("执行状态已变化，请刷新页面。")
 
     def list_executions(self, skill_id=None, limit=50):
         if skill_id is not None:
@@ -278,6 +323,6 @@ class Store:
         """启动时把孤儿 running/pending（旧进程线程已亡）置为 failed，避免永久卡「运行中」。"""
         now = _now()
         cur = self._exec("UPDATE executions SET status='failed', finished_at=?, "
-                         "error='服务重启中断（后台线程随旧进程退出），请重新执行' "
+                         "error='服务重启导致执行中断，已保留完成的结果' "
                          "WHERE status IN ('running','pending')", (now,))
         return cur.rowcount

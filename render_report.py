@@ -64,7 +64,8 @@ def render_one(code, entry, meta, results_path, template):
         vsub = "本轮为 mock 回放（未真实执行技能），" + vsub
 
     # 真实执行模式但无任一真实判定（全环境/通道阻塞）→ 明确「未真实执行」，不冒充完成
-    no_real = (not dry and not mock
+    stopped = sum(x.get("block_kind") == "user_stop" for x in cases)
+    no_real = (not stopped and not dry and not mock
                and not any(case["verdict"] in ("PASS", "FAIL", "SMOKE") for case in cases))
     dominant_err = ""
     if no_real:
@@ -89,6 +90,9 @@ def render_one(code, entry, meta, results_path, template):
     else:
         banner = ('<div class="box">本轮为真实执行模式。判定与数字均来自结果文件，'
                   'BLOCKED / SKIP 不计入通过率。</div>')
+
+    if stopped:
+        banner += f'<div class="danger">用户停止了 {stopped} 条用例，按 SKIP 记录，不计入通过率。</div>'
 
     dist = "\n".join(
         f'  <div><div class="n" style="color:{color}">{counts[k]}</div><div class="l">{label}</div></div>'
