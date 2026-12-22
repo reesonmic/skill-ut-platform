@@ -21,12 +21,10 @@ def create_app(service=None):
     app.extensions["jobs"] = jobs
     from .api import bp as api_bp
     app.register_blueprint(api_bp)
-    # 启动 reconciled：旧进程遗留的 running/pending 后台线程已亡，置为中断，避免永久卡「运行中」
-    svc.store.interrupt_stale_executions()
-
-    _STATUS_LABEL = {"done": "完成", "blocked": "阻塞", "error": "错误", "failed": "失败",
+    app.config["EXECUTION_STOP_ENABLED"] = "api.exec_stop" in app.view_functions
+    _STATUS_LABEL = {"paused": "已暂停", "stopped": "已停止", "done": "完成", "blocked": "阻塞", "error": "错误", "failed": "失败",
                      "running": "运行中", "pending": "等待"}
-    _STATUS_CLASS = {"done": "t-pass", "blocked": "t-block", "error": "t-fail", "failed": "t-fail",
+    _STATUS_CLASS = {"paused": "t-block", "stopped": "t-skip", "done": "t-pass", "blocked": "t-block", "error": "t-fail", "failed": "t-fail",
                      "running": "t-run", "pending": "t-skip"}
     app.jinja_env.filters["status_label"] = lambda s: _STATUS_LABEL.get(s, s)
     app.jinja_env.filters["status_class"] = lambda s: _STATUS_CLASS.get(s, "t-run")
@@ -224,8 +222,15 @@ def create_app(service=None):
         if not e:
             abort(404)
         skill = S().get_skill(e["skill_id"])
+        running = jobs.is_running(exec_id)
+        resume = resume_error = None
+        if not running:
+            try:
+                resume = S().resume_plan(e)
+            except ValueError as exc:
+                resume_error = str(exc)
         return render_template("execution_detail.html", e=e, skill=skill,
-                               running=jobs.is_running(exec_id))
+                               running=running, resume=resume, resume_error=resume_error)
 
     @app.route("/executions/<int:exec_id>/status")
     def execution_status(exec_id):
@@ -249,6 +254,7 @@ def create_app(service=None):
         if data is None:
             abort(404)
         data["running"] = jobs.is_running(exec_id)
+        data["stopping"] = jobs.stopping(exec_id)
         return jsonify(data)
 
     @app.route("/executions/<int:exec_id>/case")
@@ -274,7 +280,14 @@ def create_app(service=None):
         html = S().get_report_html(exec_id)
         if not html:
             abort(404, "报告尚未生成")
-        return html
+        if request.args.get("download") == "1":
+            response = app.response_class(html, mimetype="text/html")
+            response.headers.set("Content-Disposition", "attachment", filename=f"skill-report-{exec_id}.html")
+            return response
+
+        # 预览时再加下载入口，兼容已保存的历史报告，下载文件保留原文。
+        button = render_template("_report_download.html", exec_id=exec_id)
+        return html.replace("<h1>", button + "<h1>", 1)
 
     # ---------------- WinNexO 环境配置 ----------------
     @app.route("/config", methods=["GET", "POST"])
@@ -342,5 +355,15 @@ def _parse_excel(data):
     return cases
 
 
+def serve(host, port):
+    from werkzeug.serving import make_server
+    app = create_app()
+    # 必须先绑定成功。重复启动时不能把原服务还在跑的执行标成中断。
+    with make_server(host, port, app, threaded=True) as server:
+        app.extensions["svc"].store.interrupt_stale_executions()
+        print(f"Web 工作台启动: http://{host}:{port}", flush=True)
+        server.serve_forever()
+
+
 if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=8765, debug=False)
+    serve("127.0.0.1", 8765)

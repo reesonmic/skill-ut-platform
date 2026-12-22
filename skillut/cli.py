@@ -132,10 +132,8 @@ def cmd_doctor(args):
 
 
 def cmd_serve(args):
-    from skillut.web import create_app
-    app = create_app()
-    print(f"Web 工作台启动: http://{args.host}:{args.port}", flush=True)
-    app.run(host=args.host, port=args.port, debug=False, threaded=True)
+    from skillut.web.app import serve
+    serve(args.host, args.port)
 
 
 def cmd_migrate(args):
@@ -271,7 +269,7 @@ def cmd_exec(args):
         for line in log["lines"][seen:]:
             print(line, flush=True)
         seen = len(log["lines"])
-        if log["status"] in ("done", "blocked", "error", "failed") and not log["running"]:
+        if log["status"] in ("done", "blocked", "error", "failed", "stopped", "paused") and not log["running"]:
             break
         time.sleep(3)
     for line in client.exec_log(eid)["lines"][seen:]:

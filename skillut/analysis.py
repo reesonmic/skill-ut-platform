@@ -52,8 +52,8 @@ def classify_case(case, contract):
     if t == "C-09" and verdict == "SMOKE":
         return {
             "nature": "框架标记源缺失", "responsibility": "测试框架（非技能缺陷）",
-            "root_cause": "honest_gap_list 风格的「待补项」结构本身即诚实证据，框架未据此判定而降级 SMOKE",
-            "action": "框架从待补项结构提取诚实证据判 PASS。技能行为已正确，无需修改。",
+            "root_cause": "缺少契约或 Schema 提供的可验证标记，结果只能按 SMOKE 记录",
+            "action": "核对输出约定，在契约配置空结果标记或相应的 JSON 路径。",
         }
     # 纯预算 F2（功能断言全过，仅预算超）
     if budget_failed and not func_failed and verdict == "FAIL":

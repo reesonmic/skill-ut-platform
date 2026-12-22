@@ -7,7 +7,7 @@
 """
 __version__ = "0.2.0"
 # 谓词版本：重判审计用（方案 v3.1 §9.5⑤）。谓词变更须契约评审并更新此版本。
-PREDICATE_VERSION = "3.1.1-20261216"
+PREDICATE_VERSION = "3.3.0-20261222"
 
 # 实时执行日志：后台任务线程绑定 exec_id，progress 同时写入内存日志供 Web 轮询。
 import threading

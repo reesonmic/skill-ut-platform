@@ -34,8 +34,8 @@
 
 {% if scenario %}
 <div class="card">
-  <h2 style="margin-top:0">场景 scenario（C-13 正向用例）</h2>
-  <p class="muted">input=输入；expect=期望领域硬事实（equals 精确键值 / contains 必含 / absent 必不含）。</p>
+  <h2 style="margin-top:0">用例场景 scenario</h2>
+  <p class="muted">input 为输入，expect 为断言。equals 精确匹配，field_contains 只检查指定路径。数组中任意一项的值包含该路径的所有片段即可通过。</p>
   <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ scenario }}</pre>
 </div>
 {% endif %}
@@ -43,7 +43,7 @@
 {% if expected %}
 <div class="card">
   <h2 style="margin-top:0">预期输出 expected</h2>
-  <p class="muted">behavior=期望行为；output=期望输出硬事实（equals 精确键值 / contains 必含 / absent 必不含）；error_code=期望错误码；side_effects=期望副作用。</p>
+  <p class="muted">这里展示用例的参考结果或显式预期，包括输出内容、运行状态或副作用。</p>
   <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ expected }}</pre>
 </div>
 {% endif %}

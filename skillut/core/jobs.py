@@ -1,33 +1,77 @@
 # -*- coding: utf-8 -*-
 """后台执行任务管理（Web 长任务用）。线程跑 service.run_test，状态写 DB。"""
+import json
+from pathlib import Path
 import threading
+
+from skillut import cancellation
+from .store import _now
 
 
 class JobManager:
     def __init__(self, service):
         self.service = service
-        self._threads = {}
+        self._controls = {}
+        self._resume_lock = threading.Lock()
 
     def submit(self, skill_id, case_filter=None, mode="execute", allow_write=False,
                execute=True, runner_kind="chat", doctor=None, case_keys=None):
         exec_id = self.service.store.create_execution(skill_id, mode, allow_write, case_keys or case_filter)
 
+        return self._start(exec_id, skill_id, case_filter=case_filter, mode=mode,
+                           allow_write=allow_write, execute=execute, runner_kind=runner_kind,
+                           doctor=doctor, case_keys=case_keys)
+
+    def resume(self, exec_id):
+        with self._resume_lock:
+            if self.is_running(exec_id):
+                raise ValueError("执行已在运行中")
+            execution = self.service.get_execution(exec_id)
+            if not execution:
+                raise LookupError("执行不存在")
+            plan = self.service.resume_plan(execution)
+            if not plan:
+                raise ValueError("没有可继续的用例")
+            path = Path(self.service.store.db_path).with_name("doctor.json")
+            doctor = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+            self.service.store.claim_resume(execution)
+            return self._start(exec_id, execution["skill_id"], resume_plan=plan,
+                               runner_kind=plan.checkpoint["runner"], doctor=doctor)
+
+    def _start(self, exec_id, skill_id, **options):
+        if exec_id in self._controls:
+            raise ValueError("执行已在运行中")
+        control = cancellation.Control()
+        self._controls[exec_id] = control
+
         def _run():
+            cancellation.bind(control)
             from skillut import set_log_context
             set_log_context(exec_id)
             try:
-                self.service.run_test(skill_id, case_filter=case_filter, mode=mode,
-                                      allow_write=allow_write, execute=execute,
-                                      runner_kind=runner_kind, doctor=doctor, exec_id=exec_id,
-                                      case_keys=case_keys)
-            except Exception:
-                pass  # run_test 内部已把状态置 failed 并记录 error
+                self.service.run_test(skill_id, exec_id=exec_id, **options)
+            except Exception as exc:
+                self.service.store.update_execution(exec_id, status="failed", finished_at=_now(), error=str(exc))
+            finally:
+                control.close()
+                self._controls.pop(exec_id, None)
+                cancellation.bind(None)
 
         t = threading.Thread(target=_run, daemon=True)
-        self._threads[exec_id] = t
         t.start()
         return exec_id
 
     def is_running(self, exec_id):
-        t = self._threads.get(exec_id)
-        return bool(t and t.is_alive())
+        return exec_id in self._controls
+
+    def stop(self, exec_id, case_id=None):
+        control = self._controls.get(exec_id)
+        return bool(control and control.request(case_id))
+
+    def stopping(self, exec_id):
+        control = self._controls.get(exec_id)
+        if control:
+            with control.lock:
+                if control.event.is_set():
+                    return {"all": control.all, "case_id": control.active}
+        return None

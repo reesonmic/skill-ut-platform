@@ -1,4 +1,0 @@
-{
-  "错误码": "MULTIPLE_SOURCE_TABLES",
-  "错误说明": "需求同时要求同步 Orders 和 OrderLines，请按源表拆分后分别提交。"
-}

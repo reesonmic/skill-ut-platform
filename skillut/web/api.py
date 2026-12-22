@@ -73,6 +73,21 @@ def cases_list(skill_id):
     return jsonify({"cases": _svc().list_cases(skill_id)})
 
 
+@bp.delete("/skills/<int:skill_id>/cases")
+def cases_delete(skill_id):
+    body = request.get_json(silent=True)
+    ids = body.get("case_ids") if isinstance(body, dict) else None
+    if (not isinstance(ids, list) or not ids
+            or any(type(cid) is not int or not 0 < cid < 2**63 for cid in ids)
+            or len(set(ids)) != len(ids)):
+        return _err("请提供非空且不重复的用例 ID 列表")
+    try:
+        deleted = _svc().delete_cases(skill_id, ids)
+    except ValueError as exc:
+        return _err(str(exc), 409)
+    return jsonify({"deleted": deleted})
+
+
 @bp.route("/cases/<int:case_id>", methods=["GET"])
 def case_get(case_id):
     c = _svc().get_case(case_id)
@@ -147,6 +162,33 @@ def exec_get(exec_id):
     return jsonify({"execution": e, "running": _jobs().is_running(exec_id)})
 
 
+@bp.post("/executions/<int:exec_id>/resume")
+def exec_resume(exec_id):
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get("confirm") is not True:
+        return _err("请确认继续执行")
+    try:
+        _jobs().resume(exec_id)
+    except LookupError as exc:
+        return _err(str(exc), 404)
+    except ValueError as exc:
+        return _err(str(exc), 409)
+    return jsonify({"exec_id": exec_id}), 202
+
+
+@bp.post("/executions/<int:exec_id>/stop")
+def exec_stop(exec_id):
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return _err("需要 JSON 请求")
+    case_id = body.get("case_id")
+    if body != {"all": True} and (not isinstance(case_id, str) or not case_id or set(body) != {"case_id"}):
+        return _err("请指定一个 case_id 或 all=true")
+    if not _jobs().stop(exec_id, case_id):
+        return _err("执行或指定用例已结束，无法停止", 409)
+    return jsonify({"stopping": True}), 202
+
+
 @bp.route("/executions/<int:exec_id>/status", methods=["GET"])
 def exec_status(exec_id):
     e = _svc().get_execution(exec_id)
@@ -170,6 +212,7 @@ def exec_cases(exec_id):
     if data is None:
         return _err("执行不存在", 404)
     data["running"] = _jobs().is_running(exec_id)
+    data["stopping"] = _jobs().stopping(exec_id)
     return jsonify(data)
 
 

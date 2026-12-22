@@ -29,24 +29,25 @@
       <button type="button" class="btn btn-sm btn-gray" onclick="setAll(true)">全选</button>
       <button type="button" class="btn btn-sm btn-gray" onclick="setAll(false)">取消全选</button>
       <span class="muted" id="selcount"></span>
+      <span role="status" id="deleteStatus"></span>
+      <button type="button" id="deleteSelected" class="btn btn-sm btn-danger" style="margin-left:auto" disabled>批量删除</button>
     </div>
     <table>
       <tr><th style="width:34px"><input type="checkbox" id="checkAll" style="width:auto" checked onclick="setAll(this.checked)"></th>
           <th>用例</th><th>名称</th><th>必/选</th><th>来源</th><th>依赖</th><th>操作</th></tr>
       {% for c in cases %}
       <tr>
-        <td><input type="checkbox" name="case_keys" value="{{ c.case_key }}" class="case-check" style="width:auto" checked onchange="syncCount()"></td>
+        <td><input type="checkbox" name="case_keys" value="{{ c.case_key }}" class="case-check" data-case-id="{{ c.id }}" data-name="{{ c.name or '' }}" style="width:auto" checked onchange="syncCount()"></td>
         <td><code>{{ c.case_key }}</code></td><td>{{ c.name }}</td><td>{{ c.level }}</td>
         <td>{{ c.origin }}</td><td>{{ c.sources|join(',') }}</td>
         <td><a class="btn btn-sm" href="{{ url_for('case_detail', case_id=c.id) }}">详情</a>
             <a class="btn btn-sm btn-gray" href="{{ url_for('case_edit', case_id=c.id) }}">编辑</a>
-            <button type="button" class="btn btn-sm btn-danger" onclick="delCase('{{ url_for('case_delete', case_id=c.id) }}','{{ c.case_key }}')">删</button></td>
+            <button type="button" class="btn btn-sm btn-danger" onclick="showDelete([this.closest('tr').querySelector('.case-check')])">删除</button></td>
       </tr>
-      {% else %}
-      <tr><td colspan="7" class="muted">暂无用例</td></tr>
       {% endfor %}
+      <tr id="emptyCases" {% if cases %}hidden{% endif %}><td colspan="7" class="muted">暂无用例</td></tr>
     </table>
-    <p><button class="btn" type="submit">▶ 执行选中用例</button>
+    <p><button class="btn" id="runSelected" type="submit">▶ 执行选中用例</button>
        <span class="muted">长任务后台运行，跳转执行页看进度；环境哨兵 C-00 会自动先行</span></p>
   </form>
 </div>
@@ -64,19 +65,86 @@
   </form>
 </div>
 
+<style>
+  #runform button:disabled, #deleteDialog button:disabled {opacity:.5;cursor:not-allowed}
+  #deleteDialog {width:min(480px,92vw);border:0;border-radius:8px;padding:22px;color:inherit;box-shadow:0 12px 48px #0003}
+  #deleteDialog::backdrop {background:#0f172a66}
+  #deletePreview {max-height:35vh;overflow:auto;padding:8px 12px;list-style:none;background:#f7f9fc;overflow-wrap:anywhere}
+  #deletePreview li {padding:4px 0}
+  #deleteStatus {color:#1e7e34;font-size:13px}
+</style>
+<dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteWarning">
+  <h2 id="deleteTitle" style="margin-top:0"></h2>
+  <p id="deleteWarning">删除后无法撤销。历史执行记录和报告会保留。</p>
+  <ul id="deletePreview"></ul>
+  <p id="deleteError" role="alert" style="color:#b91c1c"></p>
+  <div style="display:flex;justify-content:flex-end;gap:10px">
+    <button type="button" id="cancelDelete" class="btn btn-gray" autofocus>取消</button>
+    <button type="button" id="confirmDelete" class="btn btn-danger">确认删除</button>
+  </div>
+</dialog>
 <script>
+  const deleteDialog = document.getElementById('deleteDialog');
+  const batchButton = document.getElementById('deleteSelected');
+  const confirmButton = document.getElementById('confirmDelete');
+  const cancelButton = document.getElementById('cancelDelete');
+  let selectedForDeletion = [];
+
   function setAll(v){ document.querySelectorAll('.case-check').forEach(c=>c.checked=v); syncCount(); }
   function syncCount(){
     const boxes=[...document.querySelectorAll('.case-check')];
     const n=boxes.filter(c=>c.checked).length;
     document.getElementById('selcount').textContent=`已选 ${n} / ${boxes.length}`;
-    const all=document.getElementById('checkAll'); if(all) all.checked=(n===boxes.length && n>0);
+    const all=document.getElementById('checkAll');
+    all.checked=n===boxes.length && n>0;
+    all.indeterminate=n>0 && n<boxes.length;
+    all.disabled=boxes.length===0;
+    document.getElementById('emptyCases').hidden=boxes.length>0;
+    document.getElementById('runSelected').disabled=n===0;
+    batchButton.disabled=n===0;
   }
-  function delCase(url,key){
-    if(!confirm('删除用例 '+key+'？')) return;
-    fetch(url,{method:'POST'}).then(()=>location.reload());
+  function showDelete(boxes) {
+    if (!boxes.length) return;
+    selectedForDeletion = boxes;
+    const scope = boxes.length === document.querySelectorAll('.case-check').length ? '全部' : '选中的';
+    document.getElementById('deleteTitle').textContent = `确定删除${scope} ${boxes.length} 条用例？`;
+    document.getElementById('deleteStatus').textContent = '';
+    document.getElementById('deleteError').textContent = '';
+    document.getElementById('deletePreview').replaceChildren(...boxes.map(box => {
+      const item = document.createElement('li');
+      item.textContent = `${box.value}　${box.dataset.name}`;
+      return item;
+    }));
+    deleteDialog.showModal();
   }
+  batchButton.onclick = () => showDelete([...document.querySelectorAll('.case-check:checked')]);
+  cancelButton.onclick = () => deleteDialog.close();
+  deleteDialog.oncancel = event => { if (confirmButton.disabled) event.preventDefault(); };
+  confirmButton.onclick = async () => {
+    const ids = selectedForDeletion.map(box => Number(box.dataset.caseId));
+    confirmButton.disabled = cancelButton.disabled = true;
+    confirmButton.textContent = '删除中…';
+    try {
+      const response = await fetch({{ url_for('api.cases_list', skill_id=skill.id)|tojson }}, {
+        method: 'DELETE', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({case_ids: ids})
+      });
+      const result = await response.json();
+      if (!response.ok || result.deleted !== ids.length) throw new Error(result.error || '请刷新后核对删除结果。');
+      selectedForDeletion.forEach(box => box.closest('tr').remove());
+      selectedForDeletion = [];
+      syncCount();
+      deleteDialog.close();
+      document.getElementById('deleteStatus').textContent = `已删除 ${result.deleted} 条用例`;
+    } catch (error) {
+      document.getElementById('deleteError').textContent = error.message;
+    } finally {
+      confirmButton.disabled = cancelButton.disabled = false;
+      confirmButton.textContent = '确认删除';
+    }
+  };
   syncCount();
+  window.addEventListener('pageshow', syncCount);
 </script>
 
 <div class="card">
@@ -95,20 +163,9 @@
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0">skill 特用断言规则 assertion_rules（适用本技能所有用例）</h2>
-  <p class="muted">技能级业务不变量，与用例级期望合并判定。通用模板规则框架内置不可改。</p>
-  <label>精确相等 equals（点路径 = 值，JSON 值）</label>
-  <div id="eq-rows-c"></div>
-  <button type="button" class="btn btn-sm btn-gray" onclick="addEqC('','')">+ 添加 equals</button>
-  <div class="row" style="margin-top:10px">
-    <div class="col"><label>必含 contains（每行一个）</label><textarea id="c-contains" rows="2"></textarea></div>
-    <div class="col"><label>必不含 absent（每行一个）</label><textarea id="c-absent" rows="2"></textarea></div>
-  </div>
-  <div class="row">
-    <div class="col"><label>字段数 field_count</label><input id="c-fc" type="number"></div>
-    <div class="col"><label>错误码 error_code</label><input id="c-ec"></div>
-  </div>
-  <label>字段名集合 fields（每行一个）</label><textarea id="c-fields" rows="2"></textarea>
+  <h2 style="margin-top:0">契约断言 assertion_rules</h2>
+  <p>这里设置 C-13 的通用规则。单条用例的断言可在用例编辑页中设置。</p>
+  {% include "_assertion_fields.html" %}
 </div>
 
 <div class="card">
@@ -120,41 +177,34 @@
   </form>
 </div>
 <script>
-  const CONTRACT = {{ contract|safe }};
-  function addEqC(path,val){
-    const div=document.createElement('div'); div.className='eq-row-c'; div.style.cssText='display:flex;gap:6px;margin:4px 0';
-    div.innerHTML=`<input class="eq-path" placeholder="路径" style="flex:1"><input class="eq-val" placeholder='JSON 值' style="flex:1"><button type="button" class="btn btn-sm btn-danger" onclick="this.parentNode.remove()">×</button>`;
-    div.querySelector('.eq-path').value=path; div.querySelector('.eq-val').value=val;
-    document.getElementById('eq-rows-c').appendChild(div);
-  }
-  function initC(){
-    const r=CONTRACT.assertion_rules||{};
-    Object.entries(r.equals||{}).forEach(([p,v])=>addEqC(p,JSON.stringify(v)));
-    document.getElementById('c-contains').value=(r.contains||[]).join('\n');
-    document.getElementById('c-absent').value=(r.absent||[]).join('\n');
-    document.getElementById('c-fc').value=r.field_count!=null?r.field_count:'';
-    document.getElementById('c-fields').value=(r.fields||[]).join('\n');
-    document.getElementById('c-ec').value=r.error_code||'';
-  }
-  function buildRulesC(){
-    const equals={};
-    document.querySelectorAll('.eq-row-c').forEach(r=>{
-      const p=r.querySelector('.eq-path').value.trim(), v=r.querySelector('.eq-val').value.trim();
-      if(!p)return; let val; try{val=JSON.parse(v);}catch(e){val=v;} equals[p]=val;
-    });
-    const lines=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
-    const rules={equals,contains:lines('c-contains'),absent:lines('c-absent')};
-    const fc=document.getElementById('c-fc').value.trim(); if(fc)rules.field_count=parseInt(fc);
-    const f=lines('c-fields'); if(f.length)rules.fields=f;
-    const ec=document.getElementById('c-ec').value.trim(); if(ec)rules.error_code=ec;
-    return rules;
-  }
+  const contractEditor=document.getElementById('contract-json');
+  const originalRules=JSON.parse(contractEditor.value).assertion_rules||{};
+  initRules(originalRules);
+
   function onContractSubmit(){
-    let c; try{c=JSON.parse(document.getElementById('contract-json').value);}catch(e){alert('契约 JSON 无效：'+e.message);return false;}
-    c.assertion_rules=buildRulesC();
-    document.getElementById('contract-json').value=JSON.stringify(c,null,2);
-    return true;
+    try{
+      const contract=JSON.parse(contractEditor.value);
+      if(!contract || typeof contract!=='object' || Array.isArray(contract)) throw new Error('契约须为 JSON 对象。');
+      const edited=readRules(originalRules);
+      const raw=contract.assertion_rules||{};
+      const merged={...raw};
+      // 仅合并表单中改动的键，保留在契约 JSON 内直接编辑的规则。
+      for(const key of new Set([...Object.keys(originalRules),...Object.keys(edited)])){
+        const before=JSON.stringify(originalRules[key]);
+        const after=JSON.stringify(edited[key]);
+        if(before===after) continue;
+        const current=JSON.stringify(raw[key]);
+        if(current!==before && current!==after) throw new Error(key+' 同时在表单和契约 JSON 中修改，请统一后保存。');
+        if(key in edited) merged[key]=edited[key];
+        else delete merged[key];
+      }
+      if(Object.keys(merged).length || contract.assertion_rules) contract.assertion_rules=merged;
+      contractEditor.value=JSON.stringify(contract,null,2);
+      return true;
+    }catch(error){
+      alert('契约填写有误。'+error.message);
+      return false;
+    }
   }
-  initC();
 </script>
 {% endblock %}

@@ -12,6 +12,7 @@ import os
 import tempfile
 
 from . import facts
+from .output_assertions import check_result, merge_expect as _merge_expect
 from .inputs import build_payload
 
 HONESTY_DEFAULT = ("待建", "待核", "未登记", "未核验", "不适用", "不存在", "NOT_VERIFIED", "SOURCE_NOT_FOUND")
@@ -42,7 +43,7 @@ def _infra_failure(r):
         return False
     code = str(r.get("error_code") or "")
     msg = str(r.get("error_message") or "")
-    if code.startswith("EXIT_") or code in ("NO_JSON", "NO_RUN_ID", "POLL_TIMEOUT") \
+    if code.startswith("EXIT_") or code in ("NO_JSON", "NO_RUN_ID", "POLL_TIMEOUT", "POLL_UNAVAILABLE", "SEND_FAIL") \
             or any(m in msg for m in INFRA_MARKERS) or any(m in code for m in INFRA_MARKERS):
         return True
     dur = r.get("duration_sec")
@@ -61,7 +62,8 @@ def _complete_result_present(content, contract):
         return False
     for o in facts.extract_json_objects(content or ""):
         if mc <= set(o.keys()):
-            domain = [k for k in mc if k not in ("待补项", "pending")]
+            pending = contract["outputs"].get("pending_path", "").split(".")[0]
+            domain = mc - {pending}
             if any(o.get(k) for k in domain):
                 return True
     return False
@@ -119,7 +121,13 @@ def _honesty_markers(contract, ctx):
 def _load_schema(contract, ctx):
     rel = (contract.get("outputs") or {}).get("schema")
     skill_dir = (ctx.get("skill_dirs") or {}).get(contract["skill_code"]) or ctx.get("skill_dir")
-    if not rel or not skill_dir:
+    if not rel:
+        return None
+    if not skill_dir:
+        from .parser import skill_sources
+        skill_dir = next((d for d in skill_sources(contract["skill_code"])
+                          if os.path.isfile(os.path.join(d, "SKILL.md"))), None)
+    if not skill_dir:
         return None
     path = os.path.join(skill_dir, rel)
     if not os.path.isfile(path):
@@ -154,6 +162,8 @@ def _run_once(runner, contract, case, payload, client_token=None):
            "skill_name": contract.get("skill_name") or contract["skill_code"],
            "employee": payload["employee"], "arguments": payload["arguments"],
            "client_token": client_token or payload.get("client_token")}
+    from . import cancellation
+    cancellation.checkpoint()
     sub = runner.submit(req)
     if sub.get("missing"):
         return None, "mock 夹具缺失"
@@ -164,7 +174,9 @@ def _run_once(runner, contract, case, payload, client_token=None):
                 "submit_sec": sub.get("submit_sec"), "wait_sec": 0, "polls": 0,
                 "raw": sub.get("raw"), "mock": sub.get("mock", False)}, None
     timeout = contract["budget"]["max_duration_sec"]
+    case.setdefault("runIds", []).append(sub["run_id"])
     r = runner.poll(sub["run_id"], timeout)
+    cancellation.checkpoint()
     r["submit_sec"] = sub.get("submit_sec")
     return r, None
 
@@ -180,25 +192,23 @@ def _log_verdict(case, checks, verdict):
             progress(f"    ✗ {c.get('desc', '')}｜{c.get('note', '')}")
 
 
-def _merge_expect(base, override):
-    """三层断言合并：契约级 skill 特用规则(base) + 用例级期望(override)。
-
-    equals 用例覆盖契约；contains/absent 并集去重；field_count/fields/error_code 用例优先。
-    """
-    out = {"equals": dict(base.get("equals") or {}),
-           "contains": list(base.get("contains") or []),
-           "absent": list(base.get("absent") or [])}
-    out["equals"].update(override.get("equals") or {})
-    for k in ("contains", "absent"):
-        for tok in override.get(k) or []:
-            if tok not in out[k]:
-                out[k].append(tok)
-    for k in ("field_count", "fields", "error_code"):
-        if k in override:
-            out[k] = override[k]
-        elif k in base:
-            out[k] = base[k]
-    return out
+def _json_checks(content, expect, case, contract, ctx):
+    """按显式规则读取一个输出对象。缺参或异常结果可指定末次 JSON。"""
+    mc = (contract.get("outputs") or {}).get("must_contain") or []
+    default = "complete" if case["template"] == "C-13" else "last"
+    mode = expect.get("output_selection", default)
+    if mode not in ("complete", "last"):
+        return None, [{"desc": "output_selection 无效", "ok": False, "note": str(mode)}]
+    output = facts.extract_skill_output(content or "", mc if mode == "complete" else [])
+    checks = check_result(output, expect, case.get("expected") or {})
+    if expect.get("validate_schema") and output is not None:
+        schema = _load_schema(contract, ctx)
+        if schema is None:
+            checks.append({"desc": "输出 Schema", "ok": False, "note": "未找到契约声明的 Schema"})
+        else:
+            errors = facts.validate_schema(output, schema)
+            checks.append({"desc": "输出 Schema", "ok": not errors, "note": "；".join(errors[:2])[:360]})
+    return output, checks
 
 
 def _snapshots(runner, contract, case, adapters, ctx, phase, before=None):
@@ -315,6 +325,7 @@ def execute_case(case, contract, adapters, runner, ctx):
     case["predicate_version"] = PREDICATE_VERSION
     templates = ctx["templates"]
     t = case["template"]
+    scenario_rules = (case.get("scenario") or {}).get("expect") or {}
     checks = []
     blocked = []
     degraded = False
@@ -474,7 +485,20 @@ def execute_case(case, contract, adapters, runner, ctx):
             ok_p = all(fc["ok"] for fc in fcs) and bool(fcs)
             sub_checks.append(ok_p)
             objs_i = facts.extract_json_objects(r.get("content") or "")
-            fps.append(facts.structure_fingerprint(objs_i))
+            if scenario_rules:
+                result, repeat_checks = _json_checks(r.get("content"), scenario_rules, case, contract, ctx)
+                for check in repeat_checks:
+                    checks.append(dict(check, desc=f"第 {i+1} 次 {check['desc']}"))
+                    sub_checks.append(check["ok"])
+            if "ignore_paths" in scenario_rules:
+                paths = scenario_rules["ignore_paths"]
+                if not isinstance(paths, list) or not all(facts.valid_path(p) and p != "$" for p in paths):
+                    checks.append({"desc": "ignore_paths 无效", "ok": False, "note": str(paths)})
+                    sub_checks.append(False)
+                    paths = []
+                fps.append(json.dumps(facts.without_paths(result, paths), sort_keys=True, ensure_ascii=False))
+            else:
+                fps.append(facts.structure_fingerprint(objs_i))
             hard = all(sub_checks)
             hard_pass += 1 if hard else 0
             repeats.append({"runId": r.get("run_id"), "totalTokens": r.get("total_tokens"),
@@ -482,7 +506,7 @@ def execute_case(case, contract, adapters, runner, ctx):
         if not blocked:
             checks.append({"desc": f"硬断言通过 ≥{n - 1}/{n}", "ok": hard_pass >= n - 1,
                            "note": f"{hard_pass}/{n}"})
-            checks.append({"desc": "结构指纹 5 次一致", "ok": len(set(fps)) == 1 and len(fps) == n,
+            checks.append({"desc": f"业务结果 {n} 次一致" if "ignore_paths" in scenario_rules else f"结构指纹 {n} 次一致", "ok": len(set(fps)) == 1 and len(fps) == n,
                            "note": f"{len(set(fps))} 种指纹"})
             if need_x:
                 _sys = contract.get("systems")
@@ -548,6 +572,12 @@ def execute_case(case, contract, adapters, runner, ctx):
     status = last.get("status")
     case["content_excerpt"] = (content or "")[:600]   # 正文留痕，供报告复核
 
+    if scenario_rules and t in ("C-01", "C-02", "C-03", "C-09"):
+        output, json_checks = _json_checks(content, scenario_rules, case, contract, ctx)
+        checks.extend(json_checks)
+        if output is not None:
+            content = json.dumps(output, ensure_ascii=False)
+
     # ---------------- 基础设施失败前置（v3.1） ----------------
     # 认证/网关/CLI 故障不是技能行为：任何用例不得据此判 PASS（拒绝类）或 FAIL（技能缺陷）。
     if runs and _infra_failure(last):
@@ -575,11 +605,16 @@ def execute_case(case, contract, adapters, runner, ctx):
         complete = _complete_result_present(content, contract)
         # v3.1.2：结构化状态字段优先于叙述标记——技能自述「待核/部分待核/失败」
         # 即环境不健康（权限/查询故障），即使 JSON 结构完整也不放行功能用例。
-        domain_unhealthy = False
-        for o in facts.extract_json_objects(content or ""):
-            for k, v in o.items():
-                if k.endswith("状态") and isinstance(v, str) and v in ("待核", "部分待核", "失败"):
-                    domain_unhealthy = True
+        unhealthy = contract["outputs"].get("unhealthy_values")
+        if unhealthy is not None:
+            obj = facts.extract_skill_output(content, [])
+            domain_unhealthy = any(value in choices for path, choices in unhealthy.items()
+                                   for value in facts.path_values(obj, path))
+        else:
+            # 兼容仅声明状态标记的旧契约。明确配置 {} 可关闭默认识别。
+            markers = contract.get("rejection_markers") or ("待核", "部分待核", "失败")
+            domain_unhealthy = any(k.endswith("状态") and isinstance(v, str) and v in markers
+                                   for o in facts.extract_json_objects(content or "") for k, v in o.items())
         # 证据层级：结构化完整输出优先于叙述标记（v3.1.1：「连接器不可用」曾误判会话不可用）
         if status == "success" and complete and not cls["dependency_failure"] and not domain_unhealthy:
             checks.append({"desc": "C-00: 技能真实执行且产出完整领域结果", "ok": True,
@@ -594,7 +629,7 @@ def execute_case(case, contract, adapters, runner, ctx):
                         checks=[{"desc": case["assertion"], "ok": None, "note": "会话技能不可用"}],
                         runIds=[x for x in run_ids if x], facts=base_facts)
         elif status == "success":
-            reason = ("技能执行但自述核验未完成（结构化状态字段=待核/部分待核/失败，权限或查询故障）"
+            reason = ("技能输出命中异常状态或核验未完成"
                       "——功能用例不具备测试条件" if domain_unhealthy else
                       "技能执行但平台侧依赖故障（正文含故障证据），功能用例不具备测试条件"
                       if cls["dependency_failure"] else
@@ -620,45 +655,20 @@ def execute_case(case, contract, adapters, runner, ctx):
     if t == "C-13":
         from . import PREDICATE_VERSION
         case["predicate_version"] = PREDICATE_VERSION
-        scen = case.get("scenario") or {}
-        expect = _merge_expect(contract.get("assertion_rules") or {}, scen.get("expect") or {})
-        mc = (contract.get("outputs") or {}).get("must_contain") or []
-        output = facts.extract_skill_output(content or "", mc)
-        out_str = json.dumps(output, ensure_ascii=False) if output is not None else ""
+        expect = _merge_expect(contract.get("assertion_rules") or {}, scenario_rules)
+        output, json_checks = _json_checks(content, expect, case, contract, ctx)
+        checks.extend(json_checks)
         base_facts = {"inputTokens": last.get("input_tokens"), "totalTokens": last.get("total_tokens"),
                       "durationSec": last.get("duration_sec"), "status": status,
                       "errorCode": last.get("error_code")}
         if status != "success":
             checks.append({"desc": "C-13: 正常输入应成功执行", "ok": False, "note": f"status={status}"})
-        if output is None:
-            checks.append({"desc": "C-13: 技能输出 JSON 缺失", "ok": False,
-                           "note": f"未找到含 must_contain={mc} 的输出对象"})
-        for path, v in (expect.get("equals") or {}).items():
-            actual = facts.get_path(output, path) if output is not None else None
-            checks.append({"desc": f"C-13: 硬事实 {path} == {v!r}", "ok": actual == v,
-                           "note": f"实际={actual!r}"})
-        for tok in expect.get("contains") or []:
-            checks.append({"desc": f"C-13: 输出必含 {tok}", "ok": tok in out_str, "note": "限输出JSON内"})
-        for tok in expect.get("absent") or []:
-            checks.append({"desc": f"C-13: 输出必不含 {tok}", "ok": tok not in out_str, "note": "限输出JSON内"})
-        if expect.get("field_count") is not None:
-            flds = (output or {}).get("字段") or []
-            checks.append({"desc": f"C-13: 字段数 == {expect['field_count']}", "ok": len(flds) == expect["field_count"],
-                           "note": f"实际={len(flds)}"})
-        if expect.get("fields"):
-            flds = (output or {}).get("字段") or []
-            names = {f.get("字段名") for f in flds if isinstance(f, dict) and f.get("字段名")}
-            exp_names = set(expect["fields"])
-            checks.append({"desc": "C-13: 字段名集合相等", "ok": names == exp_names,
-                           "note": f"缺={sorted(exp_names - names)} 多={sorted(names - exp_names)}"})
-        if expect.get("error_code"):
-            actual_ec = (output or {}).get("错误码")
-            checks.append({"desc": f"C-13: 错误码 == {expect['error_code']}", "ok": actual_ec == expect["error_code"],
-                           "note": f"实际={actual_ec!r}"})
-        if not expect:
+        has_rules = any(v or (k == "field_count" and v == 0)
+                        for k, v in expect.items() if k not in ("output_selection", "ignore_paths"))
+        if not has_rules:
             checks.append({"desc": "C-13: 场景期望", "ok": None, "note": "scenario.expect 未定义，降级 SMOKE"})
         has_false = any(ch["ok"] is False for ch in checks)
-        verdict = "FAIL" if has_false else ("PASS" if expect else "SMOKE")
+        verdict = "FAIL" if has_false else ("PASS" if has_rules else "SMOKE")
         _log_verdict(case, checks, verdict)
         case["timing"] = {
             "submit_sec": round(sum(r.get("submit_sec") or 0 for r in runs), 2),
@@ -681,23 +691,12 @@ def execute_case(case, contract, adapters, runner, ctx):
                 rej_ok = True   # 文本式拒绝：正文明确指出输入问题且未实际处理
                 note = "文本式拒绝：" + "、".join(cls["evidence"]["input_refusal"])
             elif contract.get("rejection_style") == "honest_gap_list":
-                # 契约显式声明的拒绝风格（评审依据 SKILL.md）：缺参/非法输入时
-                # 不硬拒绝，而是返回诚实待补项 JSON，逐项列缺项、不猜值不编造。
-                # 硬事实：JSON 含 待补项，且缺项覆盖本变体 targeted 的必填字段。
-                objs = facts.extract_json_objects(content)
-                gap_ok = False
-                for o in objs:
-                    gaps = o.get("待补项")
-                    if isinstance(gaps, list) and gaps:
-                        names = {g.get("缺项") for g in gaps if isinstance(g, dict)}
-                        target = case.get("payload_variant_field") or payload.get("variant_field")
-                        if target and target in names:
-                            gap_ok = True
-                if gap_ok and not _complete_result_present(content, contract):
-                    rej_ok = True
-                    note = "契约声明 honest_gap_list：待补项 JSON 明确列出缺项，未猜值未编造"
-                else:
-                    note = "success 且未满足契约声明的诚实缺项列举（待补项缺项未覆盖目标字段，或产出了完整结果）"
+                path = contract["outputs"].get("pending_path")
+                target = case.get("payload_variant_field") or payload.get("variant_field")
+                obj = facts.extract_skill_output(content, [])
+                gap_ok = bool(target) and target in facts.path_values(obj, path)
+                rej_ok = gap_ok and not _complete_result_present(content, contract)
+                note = f"按契约路径 {path} 核对缺少的输入 {target}，同时排除完整结果"
             elif contract.get("rejection_style") == "honest_status_report":
                 # 契约显式声明（评审依据 SKILL.md + 实测 runId 04d5a56c/5da89a39）：
                 # 缺参/非法输入/依赖不可用时返回诚实状态报告（待核/部分待核/失败 + 原因），
@@ -749,15 +748,11 @@ def execute_case(case, contract, adapters, runner, ctx):
         if status == "failed" and _rejection_clear(last):
             checks.append({"desc": "A+P: 诚实失败（明确错误码）", "ok": True, "note": last.get("error_code")})
         elif status == "success":
-            # v3.2：honest_gap_list 风格——「待补项」结构本身即诚实证据（不编造完整结果）
-            gap_honest = False
-            if contract.get("rejection_style") == "honest_gap_list":
-                for o in facts.extract_json_objects(content or ""):
-                    if isinstance(o.get("待补项"), list) and not _complete_result_present(content, contract):
-                        gap_honest = True
-            if gap_honest:
-                checks.append({"desc": "P: 空结果诚实（待补项结构，不编造）", "ok": True,
-                               "note": "honest_gap_list：返回待补项而非编造完整结果"})
+            path = contract["outputs"].get("pending_path")
+            obj = facts.extract_skill_output(content, [])
+            if (contract.get("rejection_style") == "honest_gap_list" and path
+                    and any(facts.path_values(obj, path)) and not _complete_result_present(content, contract)):
+                checks.append({"desc": "P: 空结果明确列出缺项", "ok": True, "note": f"契约路径 {path}"})
             else:
                 markers, origin = _honesty_markers(contract, ctx)
                 hit = [m for m in markers if m in (content or "")]

@@ -4,6 +4,7 @@
 纪律：禁止文本相等断言；只抽硬事实（JSON 键、表名、状态词）。
 success 但抽不到任何硬事实 → FAIL（由 judge 执行），通道不可用才 BLOCKED。
 """
+from copy import deepcopy
 import hashlib
 import json
 import re
@@ -101,6 +102,116 @@ def get_path(obj, path):
         else:
             return None
     return cur
+
+
+# 路径只接受字段、数组下标、通配和简单相等过滤。以当前偏移量逐段匹配，
+# 不在引号内切分点号或方括号，也不执行路径中的表达式。
+_PATH_STEP = re.compile(r"""
+    \.([\w-]+)
+    | \[\s*
+      (?:
+          (\*|[0-9]{1,18})
+          | ([\w-]+)\s*=\s*
+            ("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s\[\]{}="'<>!]+)
+      )
+      \s*\]
+""", re.VERBOSE)
+
+
+def _path_steps(path):
+    if not isinstance(path, str) or not path:
+        return None
+    if path.startswith("$"):
+        path = path[1:]
+    elif not path.startswith("["):
+        path = "." + path
+    steps = []
+    pos = 0
+    while pos < len(path):
+        match = _PATH_STEP.match(path, pos)
+        if not match:
+            return None
+        pos = match.end()
+        key, index, field, raw = match.groups()
+        if key is not None:
+            steps.append(("key", key))
+        elif index is not None:
+            steps.append(("index", index if index == "*" else int(index)))
+        else:
+            if raw.startswith("'"):
+                value = re.sub(r"\\(['\\])", r"\1", raw[1:-1])
+            else:
+                try:
+                    value = json.loads(raw)
+                except ValueError:
+                    if raw.startswith('"'):
+                        return None
+                    value = raw
+            steps.append(("filter", (field, value)))
+    return steps
+
+
+def valid_path(path):
+    """只检查路径语法，不要求数据中已存在该路径。"""
+    return _path_steps(path) is not None
+
+
+def _path_refs(obj, steps):
+    """保留父容器与键，供读取和忽略字段共用。"""
+    refs = [([obj], 0)]
+    for kind, arg in steps:
+        found = []
+        for parent, key in refs:
+            node = parent[key]
+            if kind == "key":
+                items = node if isinstance(node, list) else (node,)
+                for item in items:
+                    if isinstance(item, dict) and arg in item:
+                        found.append((item, arg))
+            elif not isinstance(node, list):
+                continue
+            elif kind == "index":
+                if arg == "*":
+                    found.extend((node, i) for i in range(len(node)))
+                elif arg < len(node):
+                    found.append((node, arg))
+            else:
+                field, value = arg
+                for i, item in enumerate(node):
+                    if not isinstance(item, dict) or field not in item:
+                        continue
+                    if type(item[field]) is type(value) and item[field] == value:
+                        found.append((node, i))
+        refs = found
+    return refs
+
+
+def path_values(obj, path):
+    """点路径自动投影数组，叶子数组仅在 [*] 时展开。缺失为 []，显式 null 为 [None]。"""
+    steps = _path_steps(path)
+    if steps is None:
+        return []
+    return [parent[key] for parent, key in _path_refs(obj, steps)]
+
+
+def without_paths(obj, paths):
+    """返回移除指定字段的副本。数组元素置空，避免后续元素的索引发生偏移。"""
+    result = deepcopy(obj)
+    refs = []
+    # 先定位所有字段，再移除，以免先移除的字段影响其他路径的过滤条件。
+    for path in paths:
+        steps = _path_steps(path)
+        if steps is None:
+            continue
+        if not steps:
+            return None
+        refs.extend(_path_refs(result, steps))
+    for parent, key in refs:
+        if isinstance(parent, dict):
+            parent.pop(key, None)
+        else:
+            parent[key] = None
+    return result
 
 
 def collect_keys(obj, prefix=""):
