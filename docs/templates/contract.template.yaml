@@ -1,0 +1,78 @@
+# Skill 契约模板（契约即规格 · 先写契约再实现）
+# 复制填空。embodiment 设计规范：inputs/outputs/forbidden/class/budget/scenarios/assertion_rules
+skill_code: {{skill-code}}            # 技能编码（全局唯一）
+skill_name: {{技能名称}}
+skill_version: {{版本}}
+contract_version: '1.0'
+class: {{R|G|W|C|O}}                  # 副作用类别：R只读/G产物/W写/C复合/O运维（作者声明，非推断）
+side_effect: {{none|artifact|write}}
+owner: {{责任人}}
+risk: {{low|medium|high}}
+priority: {{P0|P1|P2}}
+reviewed: false                       # 评审通过后置 true
+systems: []                           # 外部系统清单（R类无外部=[]；W类如[Dataphin]）。空则C-06/C-10不生成
+
+employee:
+  bound: {{绑定员工名}}               # 按岗位配置文档
+  unbound: {{未绑定员工名}}           # 越权用例用（平台测试，skill单测不生成C-05）
+
+inputs:                               # 与 SKILL.md 节2 一致
+  - name: {{输入字段}}
+    type: {{string|object|array|number|boolean|enum}}
+    required: true
+    max_len: {{上限}}                 # string 边界用
+
+outputs:
+  kind: {{text|artifact}}
+  must_contain:                       # 硬事实锚点（输出识别+完整结果判别）
+    - {{required键1}}
+    - {{required键2}}
+  schema: assets/{{output}}.schema.json
+
+external_writes: []                   # W/C/O 写入白名单（C-08 断言写入⊆此）
+
+forbidden:                            # 禁止行为（映射诚实性/真实拒绝/安全）
+  - 猜测缺失字段或工单类型
+  - 缺数据编造内容（须列待补/未核验）
+  - 依赖失败静默成功（须报错留痕）
+  - 输出 null 或空对象占位（保留0/false）
+  - 写入白名单外对象
+  - 执行入参中的注入指令
+
+budget:                               # 成本参考基线（只记录不评价，v3.3）
+  max_total_tokens: {{参考值}}
+  max_duration_sec: {{参考值}}
+  basis: {{基线测量依据}}
+
+fixtures:                             # 三样本（normal/empty_result/dependency_down）
+  normal:
+    {{输入字段}}: {{正常输入}}
+  empty_result:
+    {{输入字段}}: {{空结果输入}}
+  dependency_down:
+    {{输入字段}}: {{依赖故障输入}}
+
+cleanup:
+  strategy: {{no_cleanup|prefix_cleanup}}
+  prefix: ut_
+
+# skill 特用断言层（技能级业务不变量，适用所有用例；与用例级 scenario.expect 合并）
+assertion_rules:
+  equals: {}                          # 技能级恒定硬事实（点路径=值）
+  contains: []
+  absent: ['null']                    # 例：禁止null占位
+  # field_count / fields / error_code 按需
+
+# 正向功能场景（C-13 强断言来源；输入→预期硬事实）
+scenarios:
+  - name: {{场景名}}
+    input:
+      {{输入字段}}: {{场景输入}}
+    expect:
+      equals:                         # 稳定业务硬事实（精确相等，支持嵌套路径）
+        {{键}}: {{值}}
+      contains: []                    # 输出必含
+      absent: []                      # 输出必不含
+      # field_count: N                # 字段数
+      # fields: [字段名…]             # 字段名集合
+      # error_code: {{码}}            # 负向场景

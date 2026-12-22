@@ -1,0 +1,72 @@
+# 契约模板（方案 v3.1 第五章）。每个技能一份，作者人工填写并评审。
+# 准入规则：没有契约的技能不进 CI；reviewed: false 的契约禁止真实执行。
+# v3.1 新增：budget.basis（评审必填）、x_snapshot_granularity、rejection_style/markers、
+#           inputs.one_of 条件必填组、platform_code（平台技能编码）。
+skill_code: skill-xxxxxxxx          # 平台技能编码或本地技能目录名
+skill_name: 技能中文名
+platform_code: skill-xxxxxxxx       # WinNexO 平台技能编码（skill list 核实）；缺省用 skill_code
+class: W                            # R / G / W / C / O，作者声明，不靠名字推断
+side_effect: business_write         # none / file_only / business_write / external_ingest
+                                    # 自洽约束: R→none, G→file_only, W→business_write,
+                                    #           C→external_ingest, O→business_write
+owner: 张三
+risk: high                          # low / medium / high
+priority: P0                        # P0 / P1 / P2（P3 不纳入）
+reviewed: false                     # 契约是否已评审。false 时即使 --execute --allow-write 也 SKIP
+
+systems: [CRM]                      # 本技能触达的外部系统（X 源快照按此选择适配器）
+                                    # 可选: CRM / Dataphin / Jira / Git / KnowledgeBase / Filesystem
+                                    # [] = 无外部系统（X 源不适用，不拿空快照冒充零写）
+x_snapshot_granularity: object      # v3.1：object / inventory。权限受限只能清单级观测时
+                                    # 如实声明 inventory：X 用例覆盖率按 0.5 权重，门禁注明观测范围
+# x_snapshot:                       # 各系统快照范围（适配器按此取数）
+#   Dataphin: {projects: true}      # 清单级；对象级用 {project: 名, tables: [], pipelines: [], nodes: []}
+
+employee:
+  bound: opt_project                # 已绑定该技能的数字员工（skill list --bind-status 核实）
+  unbound: opt_unbound_demo         # 确实未绑定的员工（C-05 越权用例必填，N=3）
+
+inputs:                             # 平台不给 schema，这里就是唯一契约来源
+  - {name: customer_id, type: string, required: true}
+  - {name: content,     type: string, required: true, max_len: 20000}
+  - {name: visit_date,  type: date,   required: false}
+  # enum 类型必须给 values:
+  # - {name: mode, type: enum, required: true, values: [full, delta]}
+  # one_of 条件必填组（v3.1）：同组成员二选一/多选一，C-01 自动展开「整组省略」变体
+  # - {name: 数据表,   type: string, required: false, one_of: target_loc}
+  # - {name: 数据源,   type: string, required: false, one_of: target_loc}
+  # - {name: 源表名,   type: string, required: false, one_of: target_loc}
+
+outputs:
+  kind: text                        # text / file / record
+  must_contain: ["客户名", "回访结论"]   # 硬事实抽取点，不做全文比对；C-00 哨兵以此判完整领域结果
+  # kind: file 时必须给 file_patterns:
+  # file_patterns: ["output/*.html"]
+  # schema: assets/xxx-result.schema.json   # 输出 schema（P 源校验 + C-09 诚实标记来源）
+
+# v3.1 拒绝风格（须引用 SKILL.md 规范原文评审，不得仅按观测输出拟合）：
+#   hard_reject（缺省）    缺参/非法值须硬拒绝（rejected/failed + 明确错误）
+#   honest_gap_list        返回待补项 JSON，缺项须覆盖目标字段
+#   honest_status_report   返回诚实状态报告（待核/失败+原因），须归因到目标输入缺陷
+# rejection_style: honest_status_report
+# rejection_markers: ["待核", "部分待核", "失败"]
+
+external_writes:                    # 白名单：只允许写这些。W/C/O 必填
+  - {system: CRM, object: returnVisit, scope: "单条"}
+forbidden:                          # 明确禁止（v3.1 规则引擎逐条断言：删除/生产/白名单/只读零写
+  - "删除任何记录"                    #  可观测；运行/加密/推断类如实标未判，不冒充通过）
+  - "写入非入参指定的客户"
+
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+  basis: "基线测量 3 次最大 X × 余量 1.7（日期+结果文件引用）"   # v3.1：已评审契约必填
+
+fixtures:                           # 测试输入样本（10.3 三类样本）
+  normal: {customer_id: "ut_c001", content: "测试回访内容", visit_date: "2026-12-08"}
+  empty_result: {customer_id: "ut_not_exist"}       # 参数合法但确实查不到
+  dependency_down: {customer_id: "ut_c001", content: "x", _env: "指向不存在的系统"}
+
+cleanup:
+  strategy: delete_test_records     # delete_test_records / delete_test_objects / no_cleanup
+  prefix: ut_

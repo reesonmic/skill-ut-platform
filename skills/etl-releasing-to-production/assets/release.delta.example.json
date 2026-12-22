@@ -1,0 +1,211 @@
+{
+  "status": "succeeded",
+  "target_table": "s_demo_shipment_line",
+  "sync_mode": "delta",
+  "project_id": "10001",
+  "prod_project_id": "demo-prod-dw",
+  "approval_ref": "demo-approval-delta",
+  "results": [
+    {
+      "action": "verify",
+      "name": "生产发布与补数据范围",
+      "status": "succeeded",
+      "responses": [
+        {"operation":"读取审批及项目绑定","payload":{"approvalRef":"demo-approval-delta","state":"APPROVED","releaseWindow":{"from":"2026-12-09T02:00:00+08:00","to":"2026-12-09T05:00:00+08:00"},"devProjectId":"10001","prodProjectId":"demo-prod-dw","env":"PROD","approvedSubmitIds":["51001","51002","51003","51004","51005"],"initScope":"ds=20261207","initShards":["SITE_A","SITE_B"],"writeTable":"s_demo_shipment_line_delta","firstMergePartition":"20261207","backfillPartitions":["20261208"]}}
+      ]
+    },
+    {
+      "action": "release",
+      "name": "ddl_s_demo_shipment_line",
+      "status": "succeeded",
+      "node_id": "n_61001",
+      "submit_id": "51001",
+      "prod_node_id": "demo-prod-node-D1",
+      "prod_version": "demo-prod-version-D1",
+      "release_id": "demo-release-D1",
+      "responses": [
+        {"operation":"提交发布","payload":{"releaseId":"demo-release-D1","state":"ACCEPTED"}},
+        {"operation":"查询发布结果","payload":{"releaseId":"demo-release-D1","state":"SUCCEEDED"}},
+        {"operation":"读回生产版本","payload":{"nodeId":"demo-prod-node-D1","version":"demo-prod-version-D1","sourceSubmitId":"51001"}}
+      ]
+    },
+    {
+      "action": "ddl",
+      "name": "ddl_s_demo_shipment_line",
+      "status": "succeeded",
+      "prod_node_id": "demo-prod-node-D1",
+      "prod_version": "demo-prod-version-D1",
+      "instance_id": "demo-instance-51001",
+      "write_table": "s_demo_shipment_line",
+      "responses": [
+        {"operation":"提交生产运行","payload":{"instanceId":"demo-instance-51001","state":"ACCEPTED"}},
+        {"operation":"查询实例","payload":{"instanceId":"demo-instance-51001","nodeId":"demo-prod-node-D1","version":"demo-prod-version-D1","state":"SUCCEEDED"}},
+        {"operation":"读回生产表结构","payload":{"table":"s_demo_shipment_line","schemaMatchesReleasedDDL":true}}
+      ]
+    },
+    {
+      "action": "release",
+      "name": "ddl_s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "node_id": "n_61002",
+      "submit_id": "51002",
+      "prod_node_id": "demo-prod-node-D2",
+      "prod_version": "demo-prod-version-D2",
+      "release_id": "demo-release-D2",
+      "responses": [
+        {"operation":"提交发布","payload":{"releaseId":"demo-release-D2","state":"ACCEPTED"}},
+        {"operation":"查询发布结果","payload":{"releaseId":"demo-release-D2","state":"SUCCEEDED"}},
+        {"operation":"读回生产版本","payload":{"nodeId":"demo-prod-node-D2","version":"demo-prod-version-D2","sourceSubmitId":"51002"}}
+      ]
+    },
+    {
+      "action": "ddl",
+      "name": "ddl_s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "prod_node_id": "demo-prod-node-D2",
+      "prod_version": "demo-prod-version-D2",
+      "instance_id": "demo-instance-51002",
+      "write_table": "s_demo_shipment_line_delta",
+      "responses": [
+        {"operation":"提交生产运行","payload":{"instanceId":"demo-instance-51002","state":"ACCEPTED"}},
+        {"operation":"查询实例","payload":{"instanceId":"demo-instance-51002","nodeId":"demo-prod-node-D2","version":"demo-prod-version-D2","state":"SUCCEEDED"}},
+        {"operation":"读回生产表结构","payload":{"table":"s_demo_shipment_line_delta","schemaMatchesReleasedDDL":true}}
+      ]
+    },
+    {
+      "action": "release",
+      "name": "init_s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "node_id": "n_61003",
+      "submit_id": "51003",
+      "prod_node_id": "demo-prod-node-D3",
+      "prod_version": "demo-prod-version-D3",
+      "release_id": "demo-release-D3",
+      "responses": [
+        {"operation":"提交发布","payload":{"releaseId":"demo-release-D3","state":"ACCEPTED"}},
+        {"operation":"查询发布结果","payload":{"releaseId":"demo-release-D3","state":"SUCCEEDED"}},
+        {"operation":"读回生产版本","payload":{"nodeId":"demo-prod-node-D3","version":"demo-prod-version-D3","sourceSubmitId":"51003"}}
+      ]
+    },
+    {
+      "action": "release",
+      "name": "imp_s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "node_id": "n_61004",
+      "submit_id": "51004",
+      "prod_node_id": "demo-prod-node-D4",
+      "prod_version": "demo-prod-version-D4",
+      "release_id": "demo-release-D4",
+      "responses": [
+        {"operation":"提交发布","payload":{"releaseId":"demo-release-D4","state":"ACCEPTED"}},
+        {"operation":"查询发布结果","payload":{"releaseId":"demo-release-D4","state":"SUCCEEDED"}},
+        {"operation":"读回生产版本","payload":{"nodeId":"demo-prod-node-D4","version":"demo-prod-version-D4","sourceSubmitId":"51004"}}
+      ]
+    },
+    {
+      "action": "release",
+      "name": "s_demo_shipment_line",
+      "status": "succeeded",
+      "node_id": "n_61005",
+      "submit_id": "51005",
+      "prod_node_id": "demo-prod-node-D5",
+      "prod_version": "demo-prod-version-D5",
+      "release_id": "demo-release-D5",
+      "responses": [
+        {"operation":"提交发布","payload":{"releaseId":"demo-release-D5","state":"ACCEPTED"}},
+        {"operation":"查询发布结果","payload":{"releaseId":"demo-release-D5","state":"SUCCEEDED"}},
+        {"operation":"读回生产版本","payload":{"nodeId":"demo-prod-node-D5","version":"demo-prod-version-D5","sourceSubmitId":"51005"}}
+      ]
+    },
+    {
+      "action": "initialize",
+      "name": "init_s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "prod_node_id": "demo-prod-node-D3",
+      "prod_version": "demo-prod-version-D3",
+      "instance_id": "demo-instance-D3-SITE_A",
+      "scope": "ds=20261207",
+      "shard": "SITE_A",
+      "write_table": "s_demo_shipment_line_delta",
+      "write_verified": true,
+      "upstream_instance_ids": ["demo-instance-51002"],
+      "responses": [
+        {"operation":"提交生产运行","payload":{"instanceId":"demo-instance-D3-SITE_A","state":"ACCEPTED"}},
+        {"operation":"查询实例","payload":{"instanceId":"demo-instance-D3-SITE_A","nodeId":"demo-prod-node-D3","version":"demo-prod-version-D3","state":"SUCCEEDED"}},
+        {"operation":"核对初始化分片写入","payload":{"table":"s_demo_shipment_line_delta","partition":{"ds":"20261207"},"shard":"SITE_A","rows":240,"writeMode":"partitionOverwriteOnceWithCoordinatedShards","commitId":"demo-init-commit-1","commitState":"COMMITTED"}}
+      ]
+    },
+    {
+      "action": "initialize",
+      "name": "init_s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "prod_node_id": "demo-prod-node-D3",
+      "prod_version": "demo-prod-version-D3",
+      "instance_id": "demo-instance-D3-SITE_B",
+      "scope": "ds=20261207",
+      "shard": "SITE_B",
+      "write_table": "s_demo_shipment_line_delta",
+      "write_verified": true,
+      "upstream_instance_ids": ["demo-instance-51002"],
+      "responses": [
+        {"operation":"提交生产运行","payload":{"instanceId":"demo-instance-D3-SITE_B","state":"ACCEPTED"}},
+        {"operation":"查询实例","payload":{"instanceId":"demo-instance-D3-SITE_B","nodeId":"demo-prod-node-D3","version":"demo-prod-version-D3","state":"SUCCEEDED"}},
+        {"operation":"核对初始化分片写入","payload":{"table":"s_demo_shipment_line_delta","partition":{"ds":"20261207"},"shard":"SITE_B","rows":320,"writeMode":"partitionOverwriteOnceWithCoordinatedShards","commitId":"demo-init-commit-1","commitState":"COMMITTED"}}
+      ]
+    },
+    {
+      "action": "verify",
+      "name": "s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "responses": [
+        {"operation":"读回初始化批次提交结果","payload":{"commitId":"demo-init-commit-1","table":"s_demo_shipment_line_delta","partition":{"ds":"20261207"},"committedShards":["SITE_A","SITE_B"],"writtenRows":560}}
+      ]
+    },
+    {
+      "action": "merge",
+      "name": "s_demo_shipment_line",
+      "status": "succeeded",
+      "prod_node_id": "demo-prod-node-D5",
+      "prod_version": "demo-prod-version-D5",
+      "instance_id": "demo-instance-D5-first",
+      "scope": "首批 ds=20261207",
+      "write_table": "s_demo_shipment_line",
+      "upstream_instance_ids": ["demo-instance-D3-SITE_A","demo-instance-D3-SITE_B"],
+      "responses": [
+        {"operation":"提交生产运行","payload":{"instanceId":"demo-instance-D5-first","state":"ACCEPTED"}},
+        {"operation":"查询实例","payload":{"instanceId":"demo-instance-D5-first","nodeId":"demo-prod-node-D5","version":"demo-prod-version-D5","state":"SUCCEEDED"}}
+      ]
+    },
+    {
+      "action": "backfill",
+      "name": "imp_s_demo_shipment_line_delta",
+      "status": "succeeded",
+      "prod_node_id": "demo-prod-node-D4",
+      "prod_version": "demo-prod-version-D4",
+      "instance_id": "demo-instance-D4-20261208",
+      "scope": "ds=20261208",
+      "write_table": "s_demo_shipment_line_delta",
+      "responses": [
+        {"operation":"提交生产运行","payload":{"instanceId":"demo-instance-D4-20261208","state":"ACCEPTED"}},
+        {"operation":"查询实例","payload":{"instanceId":"demo-instance-D4-20261208","nodeId":"demo-prod-node-D4","version":"demo-prod-version-D4","state":"SUCCEEDED"}},
+        {"operation":"读取管道写入结果","payload":{"table":"s_demo_shipment_line_delta","partition":{"ds":"20261208"},"writtenRows":10}}
+      ]
+    },
+    {
+      "action": "merge",
+      "name": "s_demo_shipment_line",
+      "status": "succeeded",
+      "prod_node_id": "demo-prod-node-D5",
+      "prod_version": "demo-prod-version-D5",
+      "instance_id": "demo-instance-D5-cycle",
+      "scope": "周期 ds=20261208",
+      "write_table": "s_demo_shipment_line",
+      "upstream_instance_ids": ["demo-instance-D4-20261208"],
+      "responses": [
+        {"operation":"提交生产运行","payload":{"instanceId":"demo-instance-D5-cycle","state":"ACCEPTED"}},
+        {"operation":"查询实例","payload":{"instanceId":"demo-instance-D5-cycle","nodeId":"demo-prod-node-D5","version":"demo-prod-version-D5","state":"SUCCEEDED"}}
+      ]
+    }
+  ],
+  "pending": []
+}

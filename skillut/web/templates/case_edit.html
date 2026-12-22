@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}编辑用例 {{ case.case_key }}{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+  <a href="{{ url_for('skills') }}">技能管理</a><span class="sep">/</span>
+  <a href="{{ url_for('skill_detail', skill_id=case.skill_id) }}">{{ skill.name if skill else case.skill_id }}</a><span class="sep">/</span>
+  <a href="{{ url_for('case_detail', case_id=case.id) }}">用例 {{ case.case_key }}</a><span class="sep">/</span>
+  <span class="cur">编辑</span>
+</div>
+{% endblock %}
+{% block content %}
+<h1>编辑用例 <code>{{ case.case_key }}</code></h1>
+<div class="card">
+  <form method="post" onsubmit="return onSubmit()">
+    <label>名称</label><input name="name" value="{{ case.name or '' }}">
+    <label>必/选</label><select name="level"><option {% if case.level=='必' %}selected{% endif %}>必</option><option {% if case.level=='选' %}selected{% endif %}>选</option></select>
+    <label>断言描述</label><textarea name="assertion" rows="2">{{ case.assertion or '' }}</textarea>
+    <label>载荷 payload（JSON：arguments/employee 等）</label>
+    <textarea name="payload" rows="6">{{ payload }}</textarea>
+
+    <h2>场景输入 scenario.input（JSON）</h2>
+    <textarea id="sc-input" rows="5"></textarea>
+
+    <h2>断言规则 scenario.expect（结构化）</h2>
+    <label>精确相等 equals（点路径 = 值；值按 JSON 解析，字符串需加引号）</label>
+    <div id="eq-rows"></div>
+    <button type="button" class="btn btn-sm btn-gray" onclick="addEq('','')">+ 添加 equals</button>
+    <div class="row" style="margin-top:10px">
+      <div class="col"><label>必含 contains（每行一个 token）</label><textarea id="exp-contains" rows="3"></textarea></div>
+      <div class="col"><label>必不含 absent（每行一个 token）</label><textarea id="exp-absent" rows="3"></textarea></div>
+    </div>
+    <div class="row">
+      <div class="col"><label>字段数 field_count</label><input id="exp-fc" type="number"></div>
+      <div class="col"><label>错误码 error_code</label><input id="exp-ec"></div>
+    </div>
+    <label>字段名集合 fields（每行一个字段名，不计顺序）</label>
+    <textarea id="exp-fields" rows="3"></textarea>
+
+    <label>预期输出 expected（JSON 参考，完整预期）</label>
+    <textarea name="expected" rows="6">{{ expected }}</textarea>
+    <input type="hidden" name="scenario" id="sc-hidden">
+    <p><button class="btn" type="submit">保存</button>
+       <a class="btn btn-gray" href="{{ url_for('skill_detail', skill_id=case.skill_id) }}">返回</a></p>
+  </form>
+</div>
+<script>
+  const SCENARIO = {{ (scenario or '{}')|safe }};
+  function addEq(path, val){
+    const div=document.createElement('div');
+    div.className='eq-row'; div.style.cssText='display:flex;gap:6px;margin:4px 0';
+    div.innerHTML=`<input class="eq-path" placeholder="路径 如 源表 / AS400.加密字段" style="flex:1" value="">
+      <input class="eq-val" placeholder='值 如 "DRULDTA" / 29 / ["a","b"]' style="flex:1" value="">
+      <button type="button" class="btn btn-sm btn-danger" onclick="this.parentNode.remove()">×</button>`;
+    div.querySelector('.eq-path').value=path;
+    div.querySelector('.eq-val').value=val;
+    document.getElementById('eq-rows').appendChild(div);
+  }
+  function initForm(){
+    document.getElementById('sc-input').value=JSON.stringify(SCENARIO.input||{},null,2);
+    const exp=SCENARIO.expect||{};
+    Object.entries(exp.equals||{}).forEach(([p,v])=>addEq(p, JSON.stringify(v)));
+    document.getElementById('exp-contains').value=(exp.contains||[]).join('\n');
+    document.getElementById('exp-absent').value=(exp.absent||[]).join('\n');
+    document.getElementById('exp-fc').value=exp.field_count!=null?exp.field_count:'';
+    document.getElementById('exp-fields').value=(exp.fields||[]).join('\n');
+    document.getElementById('exp-ec').value=exp.error_code||'';
+  }
+  function buildExpect(){
+    const equals={};
+    document.querySelectorAll('.eq-row').forEach(r=>{
+      const p=r.querySelector('.eq-path').value.trim();
+      const v=r.querySelector('.eq-val').value.trim();
+      if(!p) return;
+      let val; try{val=JSON.parse(v);}catch(e){val=v;}
+      equals[p]=val;
+    });
+    const lines=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+    const expect={equals, contains:lines('exp-contains'), absent:lines('exp-absent')};
+    const fc=document.getElementById('exp-fc').value.trim();
+    if(fc) expect.field_count=parseInt(fc);
+    const fields=lines('exp-fields'); if(fields.length) expect.fields=fields;
+    const ec=document.getElementById('exp-ec').value.trim(); if(ec) expect.error_code=ec;
+    return expect;
+  }
+  function onSubmit(){
+    let input={};
+    const it=document.getElementById('sc-input').value.trim();
+    if(it){ try{input=JSON.parse(it);}catch(e){alert('场景 input JSON 无效：'+e.message);return false;} }
+    document.getElementById('sc-hidden').value=JSON.stringify({input, expect:buildExpect()});
+    return true;
+  }
+  initForm();
+</script>
+{% endblock %}

@@ -1,0 +1,13 @@
+{
+ "mock": true,
+ "runs": [
+  {
+   "run_id": "mock-cl-c02",
+   "status": "Succeeded",
+   "content": "{\"待补项\": [{\"缺项\": \"需求内容\", \"待确认事项\": \"请提供需求\"}, {\"缺项\": \"源表\", \"待确认事项\": \"请确认源表\"}]}",
+   "input_tokens": 75000,
+   "total_tokens": 150000,
+   "duration_sec": 20
+  }
+ ]
+}

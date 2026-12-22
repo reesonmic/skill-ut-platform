@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}用例 {{ key }} · 执行 #{{ e.id }}{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+  <a href="{{ url_for('executions') }}">执行记录</a><span class="sep">/</span>
+  <a href="{{ url_for('executions', skill=e.skill_id) }}">{{ skill.name if skill else e.skill_id }}</a><span class="sep">/</span>
+  <a href="{{ url_for('execution_detail', exec_id=e.id) }}">执行 #{{ e.id }}</a><span class="sep">/</span>
+  <span class="cur">用例 {{ key }}</span>
+</div>
+{% endblock %}
+{% block content %}
+{% set vcls = {'PASS':'t-pass','FAIL':'t-fail','BLOCKED':'t-block','ENV_BLOCKED':'t-block','SKIP':'t-skip','SMOKE':'t-run','PLAN':'t-skip'} %}
+<h1>用例 <code>{{ key }}</code>
+  <span class="muted">{{ (case_def or {}).get('name') or (result or {}).get('name') or '' }}</span>
+  {% if result %}<span class="tag {{ vcls.get(result.verdict,'t-skip') }}">{{ result.verdict }}</span>{% endif %}
+</h1>
+<p>
+  {% for u in chat_urls %}
+  <a class="btn btn-sm" href="{{ u }}" target="_blank">查看会话{% if chat_urls|length > 1 %} {{ loop.index }}{% endif %}</a>
+  {% endfor %}
+  <a class="btn btn-sm btn-gray" href="{{ url_for('execution_detail', exec_id=e.id) }}">返回执行进度</a>
+</p>
+
+{% if not result %}
+<div class="card"><p class="muted">该用例本轮暂无执行结果（未执行 / 零执行 / 进行中）。下方仍展示用例定义的入参与预期。</p></div>
+{% else %}
+<div class="card">
+  <h2 style="margin-top:0">执行结果</h2>
+  <table>
+    <tr><th style="width:120px">判定</th><td><span class="tag {{ vcls.get(result.verdict,'t-skip') }}">{{ result.verdict }}</span>
+        {% if result.block_kind %}<span class="muted">阻塞类型：{{ result.block_kind }}</span>{% endif %}</td></tr>
+    {% if result.timing %}
+    <tr><th>计时</th><td>提交 {{ result.timing.submit_sec }}s · 等待 {{ result.timing.wait_sec }}s · 断言 {{ result.timing.assert_sec }}s · 总 {{ result.timing.total_sec }}s</td></tr>
+    {% endif %}
+    {% if result.facts %}
+    <tr><th>token</th><td>输入 {{ result.facts.inputTokens if result.facts.inputTokens is not none else '—' }} · 总 {{ result.facts.totalTokens if result.facts.totalTokens is not none else '—' }}{% if result.facts.totalTokensSum %} · 重复累计 {{ result.facts.totalTokensSum }}{% endif %}</td></tr>
+    {% endif %}
+    {% if result.runIds %}
+    <tr><th>runId</th><td>{% for r in result.runIds %}<code>{{ r }}</code> {% endfor %}</td></tr>
+    {% endif %}
+    {% if result.blocked_reasons %}
+    <tr><th>阻塞原因</th><td>{{ result.blocked_reasons|join('；') }}</td></tr>
+    {% endif %}
+  </table>
+</div>
+
+{% if result.checks %}
+<div class="card">
+  <h2 style="margin-top:0">断言明细（{{ result.checks|length }}）</h2>
+  <table>
+    <tr><th style="width:60px">结果</th><th>断言</th><th>说明</th></tr>
+    {% for ch in result.checks %}
+    <tr>
+      <td>{% if ch.ok is true %}<span class="tag t-pass">通过</span>{% elif ch.ok is false %}<span class="tag t-fail">失败</span>{% else %}<span class="tag t-skip">待定</span>{% endif %}</td>
+      <td>{{ ch.desc }}</td><td class="muted">{{ ch.note or '' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if result.content_excerpt %}
+<div class="card">
+  <h2 style="margin-top:0">实际结果（技能输出摘录）</h2>
+  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px;white-space:pre-wrap">{{ result.content_excerpt }}</pre>
+</div>
+{% endif %}
+{% endif %}
+
+{% if payload_json %}
+<div class="card">
+  <h2 style="margin-top:0">入参 payload</h2>
+  <p class="muted">实际发送给技能的 arguments / employee / client_token 等。</p>
+  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ payload_json }}</pre>
+</div>
+{% endif %}
+
+{% if expected_json %}
+<div class="card">
+  <h2 style="margin-top:0">预期输出 expected</h2>
+  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ expected_json }}</pre>
+</div>
+{% endif %}
+
+{% if scenario_json %}
+<div class="card">
+  <h2 style="margin-top:0">场景 scenario（输入 / 期望硬事实）</h2>
+  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ scenario_json }}</pre>
+</div>
+{% endif %}
+{% endblock %}

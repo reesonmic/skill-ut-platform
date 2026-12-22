@@ -1,0 +1,41 @@
+{
+  "status": "blocked",
+  "reason": "Step 5 创建表。暂存表 DDL 已提交，运行请求超时，尚未查到该次运行的实例 ID。等待回查后再继续。",
+  "submitted": [
+    {
+      "kind": "task",
+      "name": "ddl_s_demo_shipment_line",
+      "submit_id": "51001",
+      "node_id": "n_61001"
+    },
+    {
+      "kind": "task",
+      "name": "ddl_s_demo_shipment_line_delta",
+      "submit_id": "51002",
+      "node_id": "n_61002"
+    }
+  ],
+  "blocked_resources": [
+    "ddl_s_demo_shipment_line_delta",
+    "init_s_demo_shipment_line_delta",
+    "imp_s_demo_shipment_line_delta",
+    "s_demo_shipment_line"
+  ],
+  "runs": [
+    {
+      "name": "ddl_s_demo_shipment_line",
+      "scope": "DEV 手动建表，业务日期 2026-12-09",
+      "submit_id": "51001",
+      "node_id": "n_61001",
+      "instance_id": "i_71001",
+      "result": "SUCCEEDED"
+    },
+    {
+      "name": "ddl_s_demo_shipment_line_delta",
+      "scope": "DEV 手动建表，业务日期 2026-12-09",
+      "submit_id": "51002",
+      "node_id": "n_61002",
+      "result": "UNKNOWN"
+    }
+  ]
+}

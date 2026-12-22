@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Skill 单元测试工作台{% endblock %}</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;color:#1f2937;background:#eef2f7;font-size:14px;line-height:1.6}
+  .nav{background:#1F4E79;color:#fff;padding:12px 24px;display:flex;gap:20px;align-items:center}
+  .nav a{color:#cfe0f2;text-decoration:none;font-size:14px;padding:4px 10px;border-radius:4px}
+  .nav a:hover{color:#fff;background:rgba(255,255,255,.12)}
+  .nav a.active{color:#fff;background:#2c5f8a;font-weight:600}
+  .nav .brand{font-weight:700;font-size:16px;color:#fff;margin-right:12px}
+  .breadcrumb{font-size:13px;color:#6b7280;margin:0 0 14px}
+  .breadcrumb a{color:#1F4E79;text-decoration:none}
+  .breadcrumb a:hover{text-decoration:underline}
+  .breadcrumb .sep{margin:0 6px;color:#9ca3af}
+  .breadcrumb .cur{color:#1f2937;font-weight:600}
+  .wrap{max-width:1100px;margin:24px auto;padding:0 20px}
+  h1{font-size:22px;color:#1F4E79;margin:0 0 16px}
+  h2{font-size:17px;color:#1F4E79;margin:24px 0 10px}
+  table{width:100%;border-collapse:collapse;background:#fff;margin:10px 0;font-size:13px}
+  th{background:#1F4E79;color:#fff;padding:8px 10px;text-align:left}
+  td{padding:7px 10px;border:1px solid #d5dde6;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fc}
+  a{color:#1F4E79}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:16px 18px;margin:12px 0}
+  .btn{display:inline-block;background:#1F4E79;color:#fff;border:none;padding:7px 14px;border-radius:4px;cursor:pointer;font-size:13px;text-decoration:none}
+  .btn:hover{background:#2c5f8a}
+  .btn-sm{padding:3px 9px;font-size:12px}
+  .btn-danger{background:#b91c1c}
+  .btn-gray{background:#6b7280}
+  input,textarea,select{font-family:inherit;font-size:13px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:4px;width:100%}
+  textarea{font-family:Consolas,Monaco,monospace}
+  label{display:block;font-weight:600;margin:10px 0 4px;font-size:13px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:3px;font-size:12px;font-weight:600}
+  .t-pass{background:#e6f4ea;color:#1e7e34}.t-fail{background:#fdecea;color:#b91c1c}
+  .t-block{background:#fff4e5;color:#b45309}.t-skip{background:#f1f3f5;color:#6b7280}
+  .t-run{background:#e8f0fa;color:#1F4E79}.t-smoke{background:#e8f0fa;color:#1F4E79}
+  .muted{color:#9ca3af;font-size:12px}
+  .row{display:flex;gap:16px;flex-wrap:wrap}
+  .col{flex:1;min-width:280px}
+  code{background:#eef2f7;padding:1px 5px;border-radius:3px;font-family:Consolas,monospace;font-size:12px}
+  .flash{background:#fff8f0;border-left:4px solid #d97706;padding:10px 14px;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="nav">
+  <span class="brand">Skill 单元测试工作台</span>
+  <a href="{{ url_for('dashboard') }}" class="{{ 'active' if nav_active=='dashboard' }}">仪表盘</a>
+  <a href="{{ url_for('skills') }}" class="{{ 'active' if nav_active=='skills' }}">技能管理</a>
+  <a href="{{ url_for('run_page') }}" class="{{ 'active' if nav_active=='run' }}">执行测试</a>
+  <a href="{{ url_for('executions') }}" class="{{ 'active' if nav_active=='executions' }}">执行记录</a>
+  <a href="{{ url_for('config') }}" class="{{ 'active' if nav_active=='config' }}">环境配置</a>
+  <a href="{{ url_for('doctor') }}" class="{{ 'active' if nav_active=='doctor' }}">环境自检</a>
+</div>
+<div class="wrap">
+{% block breadcrumb %}{% endblock %}
+{% block content %}{% endblock %}
+</div>
+</body>
+</html>

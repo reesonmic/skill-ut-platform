@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}执行 #{{ e.id }}{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+  <a href="{{ url_for('executions') }}">执行记录</a><span class="sep">/</span>
+  <a href="{{ url_for('executions', skill=e.skill_id) }}">{{ skill.name if skill else e.skill_id }}</a><span class="sep">/</span>
+  <span class="cur">执行 #{{ e.id }}</span>
+</div>
+{% endblock %}
+{% block content %}
+<style>
+  .case-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eef2f7}
+  .case-head{border-bottom:2px solid #d5dde6;font-size:11.5px;color:#9ca3af;font-weight:600}
+  .case-id{width:78px;font-family:Consolas,monospace;font-size:12.5px;flex-shrink:0}
+  .case-name{flex:1;min-width:70px;font-size:12.5px;color:#6b7280;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar{width:110px;height:12px;background:#eef2f7;border-radius:6px;overflow:hidden;position:relative;flex-shrink:0}
+  .bar-fill{height:100%;border-radius:6px;transition:width .4s}
+  .bar-run{width:60%;background:linear-gradient(90deg,#1F4E79,#5b8fc9);animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  .case-pct{width:44px;text-align:right;font-size:12px;color:#6b7280;flex-shrink:0}
+  .case-dur{width:62px;text-align:right;font-size:12px;color:#6b7280;flex-shrink:0;font-family:Consolas,monospace}
+  .case-verdict{width:78px;text-align:right;flex-shrink:0}
+  .case-chat{width:132px;flex-shrink:0;display:flex;gap:3px;justify-content:flex-end;flex-wrap:wrap}
+</style>
+<h1>执行 #{{ e.id }} <span class="muted">{{ skill.name if skill else e.skill_id }} · {{ e.mode }}</span>
+  <span id="status" class="tag {{ e.status|status_class }}">{{ e.status|status_label }}</span></h1>
+<p class="muted">开始 {{ e.started_at }} · 结束 {{ e.finished_at or '进行中' }} · token {{ e.token_total or '—' }} · 耗时 {{ e.duration_total or '—' }}s</p>
+
+{% if e.status in ('blocked','error','failed') %}
+{% set ns = namespace(real=0) %}
+{% for c in e.results or [] %}{% if c.verdict in ['PASS','FAIL','SMOKE'] %}{% set ns.real = ns.real + 1 %}{% endif %}{% endfor %}
+<div class="card" style="border-left:4px solid #b91c1c;background:#fdf2f2">
+  {% if ns.real %}
+  <b>⚠ 执行中断（{{ e.status|status_label }}）：已完成 {{ ns.real }} 条用例真实判定，其余未执行</b>
+  <p style="margin:6px 0">{{ e.error or '执行中途退出' }}</p>
+  <p class="muted">已完成结果已保存（见下方用例进度）；未执行部分需重跑。<a href="{{ url_for('config') }}">去环境配置</a> · <a href="{{ url_for('doctor') }}">环境自检</a></p>
+  {% else %}
+  <b>⚠ 本轮未真实执行（{{ e.status|status_label }}）</b>
+  <p style="margin:6px 0">{{ e.error or '环境/通道阻塞，用例未获得真实判定' }}</p>
+  <p class="muted">这不是技能功能缺陷，是执行环境问题。修复后重跑。<a href="{{ url_for('config') }}">去环境配置</a> · <a href="{{ url_for('doctor') }}">环境自检</a></p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0">用例进度 <span id="casessummary" class="muted" style="font-size:12px"></span></h2>
+  <div id="cases"><p class="muted">加载中…</p></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">执行日志 <span id="runhint" class="muted" style="font-size:12px"></span></h2>
+  <pre id="log" style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;height:300px;overflow-y:auto;font-size:12.5px;line-height:1.7;white-space:pre-wrap">加载中…</pre>
+</div>
+
+{% if e.report_html %}
+<div class="card">
+  <h2 style="margin-top:0">测试报告</h2>
+  <p><a class="btn btn-sm" href="{{ url_for('execution_report', exec_id=e.id) }}" target="_blank">新窗口打开完整报告</a></p>
+  <iframe src="{{ url_for('execution_report', exec_id=e.id) }}" style="width:100%;height:800px;border:1px solid #d5dde6;border-radius:4px"></iframe>
+</div>
+{% endif %}
+<p><a class="btn btn-gray" href="{{ url_for('executions') }}">返回执行记录</a></p>
+
+<script>
+  const LABEL = {done:"完成",blocked:"阻塞",error:"错误",failed:"失败",running:"运行中",pending:"等待"};
+  const CLS = {done:"t-pass",blocked:"t-block",error:"t-fail",failed:"t-fail",running:"t-run",pending:"t-skip"};
+  const VCLS = {PASS:"t-pass",FAIL:"t-fail",BLOCKED:"t-block",ENV_BLOCKED:"t-block",SKIP:"t-skip",SMOKE:"t-run",PLAN:"t-skip"};
+  const VCOLOR = {PASS:"#1e7e34",FAIL:"#b91c1c",BLOCKED:"#b45309",ENV_BLOCKED:"#b45309",SKIP:"#9ca3af",SMOKE:"#1F4E79",PLAN:"#9ca3af"};
+  const CASES_URL = "{{ url_for('execution_cases', exec_id=e.id) }}";
+  const CASE_DETAIL_URL = "{{ url_for('execution_case_detail', exec_id=e.id) }}";
+  const LOG_URL = "{{ url_for('execution_log', exec_id=e.id) }}";
+  const KEY = "reloaded_{{ e.id }}";
+  const logpre = document.getElementById('log');
+  const badge = document.getElementById('status');
+  const hint = document.getElementById('runhint');
+  const casesBox = document.getElementById('cases');
+  const summary = document.getElementById('casessummary');
+  let timer = null;
+
+  function renderCases(list) {
+    if (!list || !list.length) { casesBox.innerHTML = '<p class="muted">暂无用例</p>'; return; }
+    let done = 0;
+    const head = `<div class="case-row case-head"><span class="case-id">用例</span>`+
+                 `<span class="case-name">名称</span><span class="bar" style="background:none">进度</span>`+
+                 `<span class="case-pct">%</span><span class="case-dur">耗时</span>`+
+                 `<span class="case-verdict">结果</span><span class="case-chat">操作</span></div>`;
+    const rows = list.map(c => {
+      let fill, vlabel, pct;
+      if (c.status === 'done') {
+        done++;
+        const col = VCOLOR[c.verdict] || '#9ca3af';
+        fill = `<div class="bar-fill" style="width:100%;background:${col}"></div>`;
+        vlabel = `<span class="tag ${VCLS[c.verdict]||'t-skip'}">${c.verdict||'完成'}</span>`;
+        pct = '100%';
+      } else if (c.status === 'running') {
+        fill = `<div class="bar-fill bar-run"></div>`;
+        vlabel = `<span class="tag t-run">执行中</span>`;
+        pct = '…';
+      } else {
+        fill = `<div class="bar-fill" style="width:0%"></div>`;
+        vlabel = `<span class="muted">等待</span>`;
+        pct = '0%';
+      }
+      const dur = (c.duration_sec != null) ? c.duration_sec + 's' : '—';
+      let actions = `<a class="btn btn-sm btn-gray" href="${CASE_DETAIL_URL}?key=${encodeURIComponent(c.case_id)}">详情</a>`;
+      if (c.chat_url) {
+        if (c.chat_urls && c.chat_urls.length > 1) {
+          actions += c.chat_urls.map((u,i)=>`<a class="btn btn-sm" href="${u}" target="_blank" title="在 WinNexO 查看第${i+1}次会话">会话${i+1}</a>`).join(' ');
+        } else {
+          actions += `<a class="btn btn-sm" href="${c.chat_url}" target="_blank" title="在 WinNexO 查看会话">查看会话</a>`;
+        }
+      }
+      return `<div class="case-row"><span class="case-id">${c.case_id}</span>`+
+             `<span class="case-name" title="${c.name||''}">${c.name||''}</span>`+
+             `<div class="bar">${fill}</div>`+
+             `<span class="case-pct">${pct}</span>`+
+             `<span class="case-dur">${dur}</span>`+
+             `<span class="case-verdict">${vlabel}</span>`+
+             `<span class="case-chat">${actions}</span></div>`;
+    }).join('');
+    casesBox.innerHTML = head + rows;
+    summary.textContent = `· ${done}/${list.length} 完成`;
+  }
+
+  async function refresh() {
+    try {
+      const [cd, ld] = await Promise.all([
+        fetch(CASES_URL).then(r=>r.json()),
+        fetch(LOG_URL).then(r=>r.json())
+      ]);
+      renderCases(cd.cases);
+      logpre.textContent = (ld.lines && ld.lines.length) ? ld.lines.join("\n") : "（暂无日志，等待执行开始…）";
+      logpre.scrollTop = logpre.scrollHeight;
+      badge.textContent = LABEL[cd.status] || cd.status;
+      badge.className = "tag " + (CLS[cd.status] || "t-run");
+      hint.textContent = cd.running ? "· 实时刷新中（每 3 秒）" : "";
+      if (['done','blocked','error','failed'].includes(cd.status)) {
+        if (timer) clearInterval(timer);
+        if (!sessionStorage.getItem(KEY)) { sessionStorage.setItem(KEY, "1"); location.reload(); }
+      }
+    } catch (err) { /* 忽略瞬时 fetch 错误 */ }
+  }
+  refresh();
+  {% if e.status in ('pending','running') %}
+  timer = setInterval(refresh, 3000);
+  {% endif %}
+</script>
+{% endblock %}

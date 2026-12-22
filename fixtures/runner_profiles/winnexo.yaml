@@ -1,0 +1,49 @@
+# WinNexO CLI 命令映射（语法来源：https://winnexo.amwaynet.com.cn/help/extensions/cli）
+# 认证由环境变量提供：WINNEXO_SERVER_DOMAIN / WINNEXO_USER_TOKEN /
+#   WINNEXO_DEFAULT_TENANT_ID / WINNEXO_DEFAULT_DIGITAL_EMPLOYEE_NAME
+# 或 ~/.winnexo/config.json。本文件不含任何凭证。
+# 2026-12-14 联调已核实：runId=data.runId；token=usage.*；耗时=startedAt/finishedAt 差值；
+# 产物取回=output list（--task-execution-id 或员工+时间窗）→ fileInfo.path 签名 URL 下载
+binary: winnexo
+commands:
+  submit: [skill, run, --skill-code, "{skill_code}", --operating-object-name, "{employee}",
+           --arguments, "{arguments_json}", --model, "{model}", --client-token, "{client_token}", --json]
+  poll: [skill, run-result, --run-id, "{run_id}", --include-logs, --json]
+  get: [skill, get, --skill-code, "{skill_code}", --json]
+  health: [health, --json]
+  binds: [skill, list, -o, "{employee}", --bind-status, "{bind_status}", --json]
+  outputs: [output, list, --task-execution-id, "{run_id}", --json]
+  outputs_by_employee: [output, list, -o, "{employee}", --page-size, "50", --json]
+fields:
+  # 2026-12-14 真实联调核实：submit 的 runId 在 data 下；token 在 usage 下；
+  # 无 durationSec 字段，耗时由 startedAt/finishedAt 计算
+  run_id: data.runId
+  status: status
+  error_code: errorCode
+  error_message: errorMessage
+  content: result.content[*].text
+  input_tokens: usage.inputTokens
+  total_tokens: usage.totalTokens
+  started_at: startedAt
+  finished_at: finishedAt
+  logs: logs
+  progress: progress
+  progress_message: progressMessage
+status_map:
+  Running: running
+  Succeeded: success
+  Failed: failed
+  Cancelled: failed
+polling:
+  interval_sec: 5                # CLI 文档建议 3–5 秒
+  timeout_sec: 900               # 实际取 min(契约 budget.max_duration_sec, 此值)
+submit_reject:
+  exit_code_nonzero: true
+  code_path: Code
+  ok_value: "200"
+  error_code_path: errorCode
+model: quick                     # 成本档位，契约可覆盖
+# 实测平台行为（2026-12-14 探针 runId 74036718）：
+# 未绑定员工提交仍被接受（Running→Succeeded），白名单在会话层生效，
+# agent 在 result.content 正文中声明「技能不可用/not allowed in this session」。
+# 因此 A 源 status=success 不等于技能已执行；judge 须做正文不可用/拒绝分类。

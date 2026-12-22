@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}技能管理{% endblock %}
+{% block content %}
+<h1>技能管理</h1>
+<div class="card">
+  <h2 style="margin-top:0">导入待测技能</h2>
+  <form method="post" action="{{ url_for('skills_upload') }}" enctype="multipart/form-data">
+    <label>本地 skill 包路径（目录或 zip）</label>
+    <input name="path" placeholder="如 skills/etl-clarifying-requirements 或 skill.zip">
+    <label>或上传 skill 包（zip）</label>
+    <input type="file" name="file" accept=".zip">
+    <p><button class="btn" type="submit">导入并解析</button></p>
+  </form>
+</div>
+<h2>已导入技能</h2>
+<table>
+  <tr><th>技能</th><th>编码</th><th>类别</th><th>副作用</th><th>版本</th><th>操作</th></tr>
+  {% for s in skills %}
+  <tr><td><a href="{{ url_for('skill_detail', skill_id=s.id) }}">{{ s.name or s.code }}</a></td>
+      <td><code>{{ s.code }}</code></td><td>{{ s.class }}</td><td>{{ s.side_effect }}</td><td>{{ s.version or '—' }}</td>
+      <td><a class="btn btn-sm" href="{{ url_for('skill_detail', skill_id=s.id) }}">管理</a>
+          <form method="post" action="{{ url_for('skill_delete', skill_id=s.id) }}" style="display:inline" onsubmit="return confirm('删除该技能及其用例/记录？')">
+            <button class="btn btn-sm btn-danger">删除</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">暂无技能</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

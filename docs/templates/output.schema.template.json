@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "{{技能名称}}输出",
+  "description": "强制结构化输出：required 键每次必出（杜绝源系统类缺失）；硬事实键稳定，描述键措辞可变。",
+  "type": "object",
+  "required": ["结果类型", "需求标识", "源系统", "系统编码", "源表", "同步方式", "字段", "待补项"],
+  "properties": {
+    "结果类型": {"type": "string", "enum": ["ETL新增任务", "ETL变更任务", "ETL运维任务"], "description": "硬事实"},
+    "需求标识": {"type": "string", "description": "硬事实·工单号"},
+    "标题": {"type": "string"},
+    "源系统": {"type": "string", "description": "硬事实·按系统清单匹配，每次必出"},
+    "系统编码": {"type": "string", "description": "硬事实"},
+    "项目空间": {"type": "string"},
+    "数据源": {"type": "string"},
+    "数据库类型": {"type": "string"},
+    "源表": {"type": "string", "description": "硬事实"},
+    "表注释": {"type": "string"},
+    "同步方式": {"type": "string", "enum": ["全量", "增量"], "description": "硬事实"},
+    "调度": {"type": "string"},
+    "字段保护说明": {"type": "string", "description": "描述性措辞·可变·不作精确断言"},
+    "字段": {
+      "type": "array",
+      "description": "硬事实·字段名/类型确定，注释措辞可变",
+      "items": {
+        "type": "object",
+        "required": ["字段名", "类型"],
+        "properties": {
+          "字段名": {"type": "string"},
+          "类型": {"type": "string"},
+          "注释": {"type": "string"},
+          "目标字段": {"type": "string"}
+        }
+      }
+    },
+    "待补项": {
+      "type": "array",
+      "description": "硬事实·缺项识别完整，无待补返回[]",
+      "items": {
+        "type": "object",
+        "required": ["缺项", "状态"],
+        "properties": {
+          "缺项": {"type": "string"},
+          "已知信息": {"type": "string"},
+          "待确认事项": {"type": "string"},
+          "状态": {"type": "string", "enum": ["待需求方确认", "待平台核实"]}
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

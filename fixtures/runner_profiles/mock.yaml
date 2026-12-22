@@ -1,0 +1,3 @@
+# MockRunner 配置：只回放 fixtures/mock_runs/<skill>/<case_id>.json 预置序列。
+# 夹具缺失 → BLOCKED，绝不即兴编造结果。mock 模式门禁永不准出。
+fixture_dir: fixtures/mock_runs

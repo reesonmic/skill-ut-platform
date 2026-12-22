@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}WinNexO 环境配置{% endblock %}
+{% block content %}
+<h1>WinNexO 执行环境配置</h1>
+<p class="muted">配置 CLI 二进制路径与平台凭证。自检失败时在此修复，保存后点「测试连接」验证。凭证仅存本机 SQLite，不外传。</p>
+
+{% if test %}
+<div class="card" style="border-left:4px solid {% if test.ok %}#1e7e34{% else %}#b91c1c{% endif %}">
+  <b>连接测试：</b>
+  <span class="tag {% if test.ok %}t-pass{% else %}t-fail{% endif %}">{{ '成功' if test.ok else '失败' }}</span>
+  {{ test.message }}
+  {% if test.ok %}<span class="muted">（租户 {{ test.tenant }} · 员工 {{ test.employee }} · userId {{ test.user }}）</span>{% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('config') }}">
+    <label>CLI 二进制路径（完整路径或命令名）</label>
+    <input name="binary" value="{{ cfg.binary }}" placeholder="如 C:\Program Files\winnexo\winnexo.exe，留空则用 PATH 中的 winnexo">
+    <label>平台 API 地址 server_domain</label>
+    <input name="server_domain" value="{{ cfg.server_domain }}" placeholder="https://winnexo.amwaynet.com.cn/">
+    <label>API Token（wn_ 前缀，个人设置→API 访问令牌）</label>
+    <input name="user_token" type="password" value="{{ cfg.user_token }}" placeholder="wn_...">
+    <label>租户 ID tenant_id</label>
+    <input name="tenant_id" value="{{ cfg.tenant_id }}" placeholder="如 10002（留空用 token 默认）">
+    <label>默认数字员工 employee</label>
+    <input name="employee" value="{{ cfg.employee }}" placeholder="留空用 token 默认；执行时按技能契约员工覆盖">
+    <p>
+      <button class="btn" type="submit">保存配置</button>
+      <button class="btn btn-gray" type="submit" formaction="{{ url_for('config_test') }}">保存并测试连接</button>
+      <a class="btn btn-gray" href="{{ url_for('doctor') }}">返回环境自检</a>
+    </p>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">说明</h2>
+  <ul class="muted">
+    <li>二进制路径：自检显示「找不到 winnexo」时，填完整安装路径（本机已装于 <code>C:\Program Files\winnexo\winnexo.exe</code>）。</li>
+    <li>凭证注入：执行/自检时以环境变量 WINNEXO_SERVER_DOMAIN/USER_TOKEN/TENANT_ID/EMPLOYEE 注入子进程，优先于 ~/.winnexo/config.json。</li>
+    <li>403 排查：若 health 返回 HTTP 403 HTML（Tengine IP ACL），是出口 IP 未加白，需走 VPN 或管理员加白，非凭证问题。</li>
+  </ul>
+</div>
+{% endblock %}

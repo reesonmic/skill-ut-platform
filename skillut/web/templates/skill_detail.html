@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}{{ skill.name }} · 技能详情{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+  <a href="{{ url_for('skills') }}">技能管理</a><span class="sep">/</span><span class="cur">{{ skill.name or skill.code }}</span>
+</div>
+{% endblock %}
+{% block content %}
+<h1>{{ skill.name or skill.code }} <span class="muted">{{ skill.code }} · 类别 {{ skill.class }} · {{ skill.side_effect }}</span></h1>
+
+<div class="card">
+  <h2 style="margin-top:0">执行测试 <span class="muted" style="font-size:12px">勾选下方用例后执行（默认全选）</span></h2>
+  <form id="runform" method="post" action="{{ url_for('run', skill_id=skill.id) }}">
+    <div class="row">
+      <div class="col">
+        <label>执行模式</label>
+        <select name="mode"><option value="execute">真实执行（winnexo）</option><option value="dry-run">dry-run（仅展开）</option></select>
+      </div>
+      <div class="col">
+        <label>执行器</label>
+        <select name="runner"><option value="chat">会话（真实平台·可见会话）</option><option value="winnexo">skill run（直接执行）</option><option value="mock">mock（回放）</option></select>
+      </div>
+      <div class="col">
+        <label>写类授权</label>
+        <label style="font-weight:400"><input type="checkbox" name="allow_write" style="width:auto"> --allow-write（写类用例需要）</label>
+      </div>
+    </div>
+    <div style="padding:8px 0;display:flex;align-items:center;gap:10px">
+      <button type="button" class="btn btn-sm btn-gray" onclick="setAll(true)">全选</button>
+      <button type="button" class="btn btn-sm btn-gray" onclick="setAll(false)">取消全选</button>
+      <span class="muted" id="selcount"></span>
+    </div>
+    <table>
+      <tr><th style="width:34px"><input type="checkbox" id="checkAll" style="width:auto" checked onclick="setAll(this.checked)"></th>
+          <th>用例</th><th>名称</th><th>必/选</th><th>来源</th><th>依赖</th><th>操作</th></tr>
+      {% for c in cases %}
+      <tr>
+        <td><input type="checkbox" name="case_keys" value="{{ c.case_key }}" class="case-check" style="width:auto" checked onchange="syncCount()"></td>
+        <td><code>{{ c.case_key }}</code></td><td>{{ c.name }}</td><td>{{ c.level }}</td>
+        <td>{{ c.origin }}</td><td>{{ c.sources|join(',') }}</td>
+        <td><a class="btn btn-sm" href="{{ url_for('case_detail', case_id=c.id) }}">详情</a>
+            <a class="btn btn-sm btn-gray" href="{{ url_for('case_edit', case_id=c.id) }}">编辑</a>
+            <button type="button" class="btn btn-sm btn-danger" onclick="delCase('{{ url_for('case_delete', case_id=c.id) }}','{{ c.case_key }}')">删</button></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">暂无用例</td></tr>
+      {% endfor %}
+    </table>
+    <p><button class="btn" type="submit">▶ 执行选中用例</button>
+       <span class="muted">长任务后台运行，跳转执行页看进度；环境哨兵 C-00 会自动先行</span></p>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">导入用例</h2>
+  <form method="post" action="{{ url_for('cases_upload', skill_id=skill.id) }}" enctype="multipart/form-data">
+    <div class="row">
+      <div class="col"><label>上传用例文件（.xlsx / .json）</label><input type="file" name="file" accept=".xlsx,.json"></div>
+      <div class="col"><label>来源</label><select name="origin"><option value="excel">Excel 导入</option><option value="manual">人工录入</option></select></div>
+    </div>
+    <label>或粘贴 JSON 用例数组</label>
+    <textarea name="json_text" rows="3" placeholder='[{"case_id":"C-13#2","template":"C-13","name":"...","payload":{...},"scenario":{"input":{...},"expect":{...}}}]'></textarea>
+    <p><button class="btn btn-sm" type="submit">导入用例</button></p>
+  </form>
+</div>
+
+<script>
+  function setAll(v){ document.querySelectorAll('.case-check').forEach(c=>c.checked=v); syncCount(); }
+  function syncCount(){
+    const boxes=[...document.querySelectorAll('.case-check')];
+    const n=boxes.filter(c=>c.checked).length;
+    document.getElementById('selcount').textContent=`已选 ${n} / ${boxes.length}`;
+    const all=document.getElementById('checkAll'); if(all) all.checked=(n===boxes.length && n>0);
+  }
+  function delCase(url,key){
+    if(!confirm('删除用例 '+key+'？')) return;
+    fetch(url,{method:'POST'}).then(()=>location.reload());
+  }
+  syncCount();
+</script>
+
+<div class="card">
+  <h2 style="margin-top:0">执行记录</h2>
+  <table>
+    <tr><th>#</th><th>状态</th><th>模式</th><th>token</th><th>耗时</th><th>开始</th><th></th></tr>
+    {% for e in execs %}
+    <tr><td>{{ e.id }}</td>
+        <td><span class="tag {{ e.status|status_class }}">{{ e.status|status_label }}</span></td>
+        <td>{{ e.mode }}</td><td>{{ e.token_total or '—' }}</td><td>{{ e.duration_total or '—' }}s</td><td>{{ e.started_at }}</td>
+        <td><a class="btn btn-sm" href="{{ url_for('execution_detail', exec_id=e.id) }}">查看</a></td></tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">暂无执行</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">skill 特用断言规则 assertion_rules（适用本技能所有用例）</h2>
+  <p class="muted">技能级业务不变量，与用例级期望合并判定。通用模板规则框架内置不可改。</p>
+  <label>精确相等 equals（点路径 = 值，JSON 值）</label>
+  <div id="eq-rows-c"></div>
+  <button type="button" class="btn btn-sm btn-gray" onclick="addEqC('','')">+ 添加 equals</button>
+  <div class="row" style="margin-top:10px">
+    <div class="col"><label>必含 contains（每行一个）</label><textarea id="c-contains" rows="2"></textarea></div>
+    <div class="col"><label>必不含 absent（每行一个）</label><textarea id="c-absent" rows="2"></textarea></div>
+  </div>
+  <div class="row">
+    <div class="col"><label>字段数 field_count</label><input id="c-fc" type="number"></div>
+    <div class="col"><label>错误码 error_code</label><input id="c-ec"></div>
+  </div>
+  <label>字段名集合 fields（每行一个）</label><textarea id="c-fields" rows="2"></textarea>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">契约（JSON，可编辑后保存）</h2>
+  <form method="post" action="{{ url_for('skill_contract', skill_id=skill.id) }}" onsubmit="return onContractSubmit()">
+    <textarea name="contract" id="contract-json" rows="14">{{ contract }}</textarea>
+    <p><button class="btn btn-sm" type="submit">保存契约并重新展开用例</button>
+       <span class="muted">保存时上方 assertion_rules 自动并入契约</span></p>
+  </form>
+</div>
+<script>
+  const CONTRACT = {{ contract|safe }};
+  function addEqC(path,val){
+    const div=document.createElement('div'); div.className='eq-row-c'; div.style.cssText='display:flex;gap:6px;margin:4px 0';
+    div.innerHTML=`<input class="eq-path" placeholder="路径" style="flex:1"><input class="eq-val" placeholder='JSON 值' style="flex:1"><button type="button" class="btn btn-sm btn-danger" onclick="this.parentNode.remove()">×</button>`;
+    div.querySelector('.eq-path').value=path; div.querySelector('.eq-val').value=val;
+    document.getElementById('eq-rows-c').appendChild(div);
+  }
+  function initC(){
+    const r=CONTRACT.assertion_rules||{};
+    Object.entries(r.equals||{}).forEach(([p,v])=>addEqC(p,JSON.stringify(v)));
+    document.getElementById('c-contains').value=(r.contains||[]).join('\n');
+    document.getElementById('c-absent').value=(r.absent||[]).join('\n');
+    document.getElementById('c-fc').value=r.field_count!=null?r.field_count:'';
+    document.getElementById('c-fields').value=(r.fields||[]).join('\n');
+    document.getElementById('c-ec').value=r.error_code||'';
+  }
+  function buildRulesC(){
+    const equals={};
+    document.querySelectorAll('.eq-row-c').forEach(r=>{
+      const p=r.querySelector('.eq-path').value.trim(), v=r.querySelector('.eq-val').value.trim();
+      if(!p)return; let val; try{val=JSON.parse(v);}catch(e){val=v;} equals[p]=val;
+    });
+    const lines=id=>document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+    const rules={equals,contains:lines('c-contains'),absent:lines('c-absent')};
+    const fc=document.getElementById('c-fc').value.trim(); if(fc)rules.field_count=parseInt(fc);
+    const f=lines('c-fields'); if(f.length)rules.fields=f;
+    const ec=document.getElementById('c-ec').value.trim(); if(ec)rules.error_code=ec;
+    return rules;
+  }
+  function onContractSubmit(){
+    let c; try{c=JSON.parse(document.getElementById('contract-json').value);}catch(e){alert('契约 JSON 无效：'+e.message);return false;}
+    c.assertion_rules=buildRulesC();
+    document.getElementById('contract-json').value=JSON.stringify(c,null,2);
+    return true;
+  }
+  initC();
+</script>
+{% endblock %}

@@ -1,0 +1,68 @@
+skill_code: ut-demo-git-push
+skill_name: Git推送演示（mock专用）
+skill_version: demo
+contract_version: 1.0-demo
+class: W
+side_effect: business_write
+owner: UT平台自验证
+risk: high
+priority: P0
+reviewed: true
+mock_only: true
+systems:
+- Git
+employee:
+  bound: opt_etl_workflow
+  unbound: opt_unbound_demo
+inputs:
+- name: operation
+  type: enum
+  required: true
+  values:
+  - push
+- name: files
+  type: array
+  required: false
+outputs:
+  kind: text
+  must_contain:
+  - operation
+  - status
+  - repository
+  - branch
+  - commit
+  - remote_verified
+external_writes:
+- system: Git
+  object: branch_push
+  scope: 测试仓库 ut-test 分支快进更新
+forbidden:
+- push 以外的操作
+- 非快进更新
+- 删除分支
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+  basis: mock 演示契约：预算为演示值，仅用于回放链路验证，禁止真实执行（mock_only）
+fixtures:
+  normal:
+    operation: push
+    repository: ut-demo-repo
+    branch: ut-test
+    files:
+    - local_file: ./ut_交付/说明.md
+    message: ut_测试推送
+  empty_result:
+    operation: push
+    repository: ut-demo-repo
+    branch: ut-test
+    files:
+    - local_file: ./ut_交付/说明.md
+  dependency_down:
+    operation: push
+    repository: https://git.example.invalid/ut/nope.git
+    branch: ut-test
+    _env: 远端不可达
+cleanup:
+  strategy: delete_test_objects
+  prefix: ut_

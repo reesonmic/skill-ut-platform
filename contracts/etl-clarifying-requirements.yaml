@@ -1,0 +1,90 @@
+# 契约依据：skill/etl-clarifying-requirements/SKILL.md + assets/requirement-result.schema.json
+# 2026-12-14 评审通过（review_note），平台编码与员工绑定经 CLI 实测核实
+# systems: [] —— 无外部系统，X 源不适用；平台侧副作用无本地观测通道
+# 2026-12-14 绑定员工更新为 cloud-data-dev-test（阿天-数据开发上云测试），8/8 技能 BOUND 经 CLI 核实
+# 员工配置：阿泰-上云需求受理员（cloud-request-coordi），依据岗位配置文档，2026-12-16 绑定核实
+# v1.1：新增 scenarios 正向功能正确性场景（C-13），断言领域硬事实（源表/同步方式解析正确），不只结构完整
+skill_code: etl-clarifying-requirements
+skill_name: 需求梳理
+skill_version: skill.zip 2026-12-14
+contract_version: '1.1'
+class: R
+side_effect: none
+owner: ETL技能组（待认领）
+risk: medium
+priority: P2
+reviewed: true
+systems: []
+employee:
+  bound: cloud-request-coordi
+  unbound: leader_assistant
+inputs:
+- name: 需求内容
+  type: string
+  required: true
+  max_len: 200000
+outputs:
+  kind: text
+  must_contain:
+  - 源表
+  - 同步方式
+  - 字段
+  - 待补项
+  schema: assets/requirement-result.schema.json
+external_writes: []
+forbidden:
+- 猜测工单类型或缺失字段
+- 工单基本信息、表注释和字段注释缺失时列入待补
+- 全量需求填写增量专属项
+- 输出 null 或空对象占位（保留 0 和 false）
+- 写入任何外部系统
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+  basis: 2026-12-14 实测单次 68k-860k token（runs/20261214-smoke/results.json），2M ≈ 最大实测
+    × 2.3 余量
+fixtures:
+  normal:
+    需求内容: 工单类型：ETL新增任务。用户中心（系统编码 uc）的 MemberList 表为会员清单，每天 06:00 全量同步。全表仅含 MemberID，类型
+      BIGINT，注释为会员编号。
+  empty_result:
+    需求内容: 需要同步一张会员相关的表，具体表名待确认。
+  dependency_down:
+    需求内容: 同 normal
+    _env: 空间资料缺少《上云场景说明及开发要求.md》
+cleanup:
+  strategy: no_cleanup
+  prefix: ut_
+platform_code: skill-d9077ee9
+review_note: '2026-12-14 评审通过：class R/none 与 SKILL 职责一致（纯文本→JSON，无外部写）；inputs/outputs/forbidden/budget/fixtures
+  对照 SKILL.md 核验；员工绑定经 CLI 实测（bound=cloud-request-coordi, unbound=leader_assistant）。已知语义注记：SKILL
+  规定空输入时返回待补项而非硬拒绝，C-01 拒绝谓词若因此 FAIL 属契约-技能语义差异，如实报告不放宽断言。 2026-12-14 真实冒烟后评审补充：SKILL.md
+  第5节规定空输入返回待补项（缺项=需求内容/源表），实测 runId 043c9335/1479a6bb 证实技能按此设计诚实列举缺项、不猜值不编造；故契约显式声明
+  rejection_style: honest_gap_list，C-01/C-02 按「待补项 JSON 缺项覆盖目标字段」判定，未满足仍 FAIL。此为契约-技能语义对齐，非放宽断言。'
+rejection_style: honest_gap_list
+employee_note: 依据 docs/安利数字员工-岗位与技能配置.html：阿泰-上云需求受理员，需求受理主责。2026-12-16 经 winnexo
+  skill list --bind-status 核实绑定。unbound=leader_assistant（核实未绑定任何 ETL 技能，C-05 用）。
+scenarios:
+- name: MemberList全量
+  input:
+    需求内容: 工单类型：ETL新增任务。用户中心（系统编码 uc）的 MemberList 表为会员清单，每天 06:00 全量同步。全表仅含 MemberID，类型
+      BIGINT，注释为会员编号。
+  expect:
+    equals:
+      源表: MemberList
+      同步方式: 全量
+      结果类型: ETL新增任务
+    contains:
+    - MemberID
+    absent: []
+- name: Orders全量（泛化）
+  input:
+    需求内容: 工单类型：ETL新增任务。订单中心（系统编码 oc）的 Orders 表为订单主表，每天 02:00 全量同步。字段 OrderID BIGINT
+      订单编号，Amount DECIMAL(18,2) 金额。
+  expect:
+    equals:
+      源表: Orders
+      同步方式: 全量
+    contains:
+    - OrderID
+    absent: []

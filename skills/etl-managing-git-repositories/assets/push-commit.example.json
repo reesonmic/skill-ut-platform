@@ -1,0 +1,7 @@
+{
+  "operation": "push",
+  "repository": "https://git.example.invalid/team/project.git",
+  "branch": "release/1.2",
+  "local_repo": "./project",
+  "source_ref": "release/1.2"
+}

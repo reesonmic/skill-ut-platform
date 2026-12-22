@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Jira 工单读取结果",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["success", "action", "included", "issue", "complete"],
+  "properties": {
+    "success": {"const": true, "description": "已取得该工单，内容是否读全见 complete。"},
+    "action": {"const": "read"},
+    "included": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"enum": ["description", "comments", "attachments"]}
+    },
+    "issue": {"$ref": "#/$defs/issue"},
+    "description": {"description": "选读的 Jira 正文。Wiki 文本转换为 Markdown，保留标题、列表、表格及空单元格。其他格式沿用原值，Jira 明确返回的 null 仍为 null。"},
+    "comments": {"type": "array", "items": {"$ref": "#/$defs/comment"}},
+    "attachments": {"type": "array", "items": {"$ref": "#/$defs/attachment"}},
+    "errors": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1},
+               "description": "工单信息、正文、评论或附件清单本身的读取缺口。单件附件的错误记在该附件上。"},
+    "complete": {"type": "boolean"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"included": {"contains": {"const": "description"}}}},
+      "then": {"anyOf": [{"required": ["description"]}, {"required": ["errors"]}]},
+      "else": {"properties": {"description": false}}
+    },
+    {
+      "if": {"properties": {"included": {"contains": {"const": "comments"}}}},
+      "then": {"required": ["comments"]},
+      "else": {"properties": {"comments": false}}
+    },
+    {
+      "if": {"properties": {"included": {"contains": {"const": "attachments"}}}},
+      "then": {"required": ["attachments"]},
+      "else": {"properties": {"attachments": false}}
+    },
+    {
+      "if": {"properties": {"complete": {"const": true}}},
+      "then": {"properties": {"errors": false, "attachments": {"items": {"properties": {"error": false}}}}},
+      "else": {"anyOf": [
+        {"required": ["errors"]},
+        {"required": ["attachments"], "properties": {"attachments": {"contains": {"required": ["error"]}}}}
+      ]}
+    }
+  ],
+  "$defs": {
+    "issue": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "id", "url", "summary", "status", "reporter", "assignee", "requirement_representative",
+                   "created", "expected_completion_date", "linked_issues", "read_at"],
+      "properties": {
+        "key": {"type": "string"}, "id": {}, "url": {"type": "string", "format": "uri"},
+        "summary": {}, "status": {}, "reporter": {}, "assignee": {}, "requirement_representative": {},
+        "created": {}, "expected_completion_date": {}, "linked_issues": {},
+        "read_at": {"type": "string", "format": "date-time"},
+        "project": {"type": "string"}, "issue_type": {"type": "string"},
+        "labels": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "comment": {
+      "type": "object", "additionalProperties": false, "required": ["id", "body"],
+      "properties": {"id": {"type": ["string", "integer"]}, "author": {}, "created": {}, "updated": {},
+                     "body": {"not": {"type": "null"}}}
+    },
+    "attachment": {
+      "type": "object", "additionalProperties": false, "required": ["id", "filename", "text"],
+      "properties": {
+        "id": {"type": ["string", "integer", "null"]}, "filename": {"type": ["string", "null"]},
+        "text": {"type": ["string", "null"], "description": "已提取的全部内容。未能取得内容时为 null，原因见 error。"},
+        "error": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "format": "uri", "description": "未读全时可按附件 ID 回查。"}
+      },
+      "if": {"properties": {"text": {"type": "null"}}},
+      "then": {"required": ["error"]}
+    }
+  }
+}

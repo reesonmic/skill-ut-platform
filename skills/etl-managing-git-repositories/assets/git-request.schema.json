@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Git 操作执行参数",
+  "description": "技能从用户描述、文件清单或上游结果提取字段后，用此定义校验执行参数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operation"],
+  "properties": {
+    "operation": {"const": "push"},
+    "repository": {"$ref": "#/$defs/text", "description": "目标仓库克隆地址、本地路径或登记名；省略时使用登记表默认仓库。"},
+    "branch": {"$ref": "#/$defs/text", "description": "目标分支，省略时读取远端默认分支。"},
+    "credential": {
+      "description": "非登记仓库需要认证时提供；登记仓库可省略。",
+      "oneOf": [
+        {"$ref": "#/$defs/text"},
+        {"type": "object", "additionalProperties": false, "required": ["token"],
+         "properties": {"username": {"$ref": "#/$defs/text"}, "token": {"$ref": "#/$defs/text"}}}
+      ]
+    },
+    "files": {
+      "type": "array", "minItems": 1,
+      "items": {"oneOf": [
+        {"$ref": "#/$defs/text"},
+        {"type": "object", "additionalProperties": false, "required": ["local_file"],
+         "properties": {"local_file": {"$ref": "#/$defs/text"}, "path": {"$ref": "#/$defs/text"}}}
+      ]}
+    },
+    "message": {"type": "string", "pattern": "\\S"},
+    "local_repo": {"$ref": "#/$defs/text", "description": "保存源提交的本地 Git 仓库路径。"},
+    "source_ref": {"$ref": "#/$defs/text", "description": "要推送的本地分支或提交，默认 HEAD。"}
+  },
+  "oneOf": [
+    {"required": ["files"], "not": {"anyOf": [{"required": ["local_repo"]}, {"required": ["source_ref"]}]}},
+    {"required": ["local_repo"], "not": {"anyOf": [{"required": ["files"]}, {"required": ["message"]}]}}
+  ],
+  "$defs": {"text": {"type": "string", "pattern": "\\S"}}
+}

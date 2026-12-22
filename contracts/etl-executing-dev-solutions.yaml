@@ -1,0 +1,90 @@
+# 契约依据：skill/etl-executing-dev-solutions/SKILL.md + assets schema
+# 平台编码与员工绑定：2026-12-14 经 winnexo CLI 实测核实（bind-status 扫描 46 员工）
+# 2026-12-14 绑定员工更新为 cloud-data-dev-test（阿天-数据开发上云测试），8/8 技能 BOUND 经 CLI 核实
+# 员工配置：阿郑-数据上云开发工程师（data-cloud-engineer），依据岗位配置文档，2026-12-16 绑定核实
+skill_code: etl-executing-dev-solutions
+skill_name: DEV 方案执行
+skill_version: skill.zip 2026-12-14
+contract_version: '1.0'
+class: W
+side_effect: business_write
+owner: ETL技能组（待认领）
+risk: high
+priority: P0
+reviewed: false
+systems:
+- Dataphin
+employee:
+  bound: data-cloud-engineer
+  unbound: leader_assistant
+inputs:
+- name: spec_path
+  type: string
+  required: true
+- name: verification_result
+  type: object
+  required: true
+outputs:
+  kind: file
+  file_patterns:
+  - ops-handoff.yaml
+  - etl-executing-dev-solutions+*.md
+  must_contain:
+  - target_table
+  - sync_mode
+  - project_id
+  - resources
+external_writes:
+- system: Dataphin
+  object: dev_directory
+  scope: Spec 定义的 DEV 目录
+- system: Dataphin
+  object: dev_virtual_node
+  scope: Spec 待建的 root/start，本批 DEV 项目
+- system: Dataphin
+  object: dev_shell_task
+  scope: Spec 定义的 AS400 轮询任务
+- system: Dataphin
+  object: dev_ddl_task
+  scope: Spec 建表任务：创建+提交+运行 DDL
+- system: Dataphin
+  object: dev_pipeline
+  scope: Spec 管道：仅创建+提交，不运行
+- system: Dataphin
+  object: dev_merge_task
+  scope: Spec 合并任务：仅创建+提交，不运行
+forbidden:
+- 增减 Spec 资源或套用生产项目 ID
+- 运行管道、轮询或合并任务
+- 推断 schemaName / 拼接 schema.table；未经人工确认填写 Schema
+- 跳过加密或替换密钥
+- DPN.Filter.NoPermission 时自动重试或切换环境
+- 结果不明时不暂停下游
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+fixtures:
+  normal:
+    spec_path: assets/shipment-line-spec.yaml
+    verification_result:
+      project_id: 90001
+      project_name: demo_dev
+      target_db: demo_dw
+      note: 同批资产核验回执，root/start 复用，其余待建
+  empty_result:
+    spec_path: assets/shipment-line-spec.yaml
+    verification_result:
+      project_id: 90001
+      note: ut_空核验结果，无复用绑定
+  dependency_down:
+    spec_path: assets/shipment-line-spec.yaml
+    verification_result:
+      project_id: 99999999
+      note: ut_不存在的 DEV 项目
+    _env: Dataphin 连接器不可用 / 项目无法绑定 → blocked/failed 并留痕
+cleanup:
+  strategy: delete_test_objects
+  prefix: ut_
+platform_code: skill-c7a207dc
+employee_note: 依据 docs/安利数字员工-岗位与技能配置.html：阿郑-数据上云开发工程师，开发执行主责。2026-12-16 经 winnexo
+  skill list --bind-status 核实绑定。unbound=leader_assistant（核实未绑定任何 ETL 技能，C-05 用）。

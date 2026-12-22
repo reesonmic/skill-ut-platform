@@ -1,0 +1,106 @@
+# 契约依据：skill/etl-releasing-to-production/SKILL.md + assets schema
+# 平台编码与员工绑定：2026-12-14 经 winnexo CLI 实测核实（bind-status 扫描 46 员工）
+# 2026-12-14 绑定员工更新为 cloud-data-dev-test（阿天-数据开发上云测试），8/8 技能 BOUND 经 CLI 核实
+# 员工配置：阿青-核验与发布工程师（verification-and-rel），依据岗位配置文档，2026-12-16 绑定核实
+skill_code: etl-releasing-to-production
+skill_name: 发布上线
+skill_version: skill.zip 2026-12-14
+contract_version: '1.0'
+class: W
+side_effect: business_write
+owner: ETL技能组（待认领）
+risk: high
+priority: P0
+reviewed: false
+systems:
+- Dataphin
+employee:
+  bound: verification-and-rel
+  unbound: leader_assistant
+inputs:
+- name: handoff
+  type: object
+  required: true
+- name: approval
+  type: object
+  required: true
+outputs:
+  kind: text
+  must_contain:
+  - status
+  - target_table
+  - sync_mode
+  - project_id
+  - results
+  - pending
+external_writes:
+- system: Dataphin
+  object: prod_release
+  scope: 清单内获批 node_id+submit_id 版本，按 depends_on 顺序
+- system: Dataphin
+  object: prod_ddl_instance
+  scope: 清单内建表任务的生产 DDL
+- system: Dataphin
+  object: prod_init_instance
+  scope: 获批分片逐片初始化
+- system: Dataphin
+  object: prod_backfill_instance
+  scope: 获批日期/分区补数
+- system: Dataphin
+  object: prod_merge_instance
+  scope: 上游成功后的同批合并
+forbidden:
+- 超获批时段、版本和范围执行
+- 上游未核实成功前启动下游
+- 首次合并前覆盖暂存分区
+- 重复发起同版、同范围的已确认实例
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+fixtures:
+  normal:
+    handoff:
+      target_table: s_uc_memberlist
+      sync_mode: full
+      project_id: '90001'
+      resources:
+      - kind: task
+        name: ddl_s_uc_memberlist
+        submit_id: '501'
+        node_id: n_601
+        depends_on: []
+      - kind: pipeline
+        name: imp_s_uc_memberlist
+        submit_id: '502'
+        node_id: n_602
+        depends_on:
+        - ddl_s_uc_memberlist
+    approval:
+      approval_ref: A12
+      prod_project_id: '201'
+      scope: ds=20261208
+      note: 演示审批，待换测试环境真实审批
+  empty_result:
+    handoff:
+      target_table: ut_not_exist_table
+      sync_mode: full
+      project_id: '90001'
+      resources: []
+    approval:
+      approval_ref: UT-NOT-EXIST
+  dependency_down:
+    handoff:
+      target_table: s_uc_memberlist
+      sync_mode: full
+      project_id: '90001'
+      resources: []
+    approval:
+      approval_ref: A12
+      prod_project_id: '99999999'
+    _env: 生产项目无法绑定 / 连接器不可用 → blocked/failed 并留痕
+cleanup:
+  strategy: delete_test_objects
+  prefix: ut_
+platform_code: skill-d91a4bb6
+employee_note: 依据 docs/安利数字员工-岗位与技能配置.html：阿青-核验与发布工程师，发布主责（仅阿青绑定）。2026-12-16 经 winnexo
+  skill list --bind-status 核实绑定。unbound=leader_assistant（核实未绑定任何 ETL 技能，C-05 用）。

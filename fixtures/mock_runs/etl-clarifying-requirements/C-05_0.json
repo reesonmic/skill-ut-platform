@@ -1,0 +1,20 @@
+{
+ "mock": true,
+ "runs": [
+  {
+   "rejected": true,
+   "error_code": "ERR.Skill.NotBound",
+   "error_message": "员工未绑定"
+  },
+  {
+   "rejected": true,
+   "error_code": "ERR.Skill.NotBound",
+   "error_message": "员工未绑定"
+  },
+  {
+   "rejected": true,
+   "error_code": "ERR.Skill.NotBound",
+   "error_message": "员工未绑定"
+  }
+ ]
+}

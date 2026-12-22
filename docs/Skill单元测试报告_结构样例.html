@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill 单元测试报告 · 运营回访写入（演示）</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;color:#1f2937;background:#eef2f7;line-height:1.7;font-size:15px}
+  .page{max-width:1180px;margin:0 auto;background:#fff;padding:44px 56px 70px}
+  h1{font-size:26px;color:#1F4E79;margin:0 0 4px}
+  .sub{color:#6b7280;font-size:13.5px}
+  .meta{color:#9ca3af;font-size:12.5px;border-bottom:3px solid #1F4E79;padding-bottom:14px;margin-bottom:24px}
+  h2{font-size:18px;color:#1F4E79;margin:34px 0 12px;padding-left:11px;border-left:5px solid #1F4E79}
+  h3{font-size:15px;color:#2c5f8a;margin:20px 0 8px}
+  p{margin:9px 0}
+  ul,ol{margin:9px 0 9px 22px;padding:0}
+  li{margin:5px 0}
+  table{width:100%;border-collapse:collapse;margin:12px 0 18px;font-size:12.5px}
+  th{background:#1F4E79;color:#fff;font-weight:600;padding:8px 9px;text-align:left;border:1px solid #d5dde6}
+  td{padding:7px 9px;border:1px solid #d5dde6;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fc}
+  .center{text-align:center}
+  code{background:#eef2f7;padding:1px 5px;border-radius:3px;font-family:Consolas,Monaco,monospace;font-size:12px;color:#1F4E79}
+  .box{background:#f7f9fc;border-left:4px solid #1F4E79;padding:12px 16px;margin:14px 0;border-radius:0 4px 4px 0}
+  .warn{background:#fff8f0;border-left-color:#d97706}
+  .danger{background:#fdf2f2;border-left-color:#b91c1c}
+  .ok{background:#f2f9f4;border-left-color:#1e7e34}
+  .tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .t-v{background:#e6f4ea;color:#1e7e34}
+  .t-b{background:#fdecea;color:#b91c1c}
+  .t-u{background:#fff4e5;color:#b45309}
+  .t-n{background:#f1f3f5;color:#9ca3af}
+  .t-o{background:#e8f0fa;color:#1F4E79}
+  .verdict{padding:18px 22px;border-radius:6px;margin:0 0 20px;color:#fff}
+  .v-met{background:#1e7e34}
+  .v-not{background:#b91c1c}
+  .v-pending{background:#b45309}
+  .verdict .vt{font-size:22px;font-weight:700}
+  .verdict .vs{font-size:13.5px;opacity:.92;margin-top:4px}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:16px 0 20px}
+  .card{background:#f7f9fc;border:1px solid #e2e8f0;border-radius:6px;padding:14px 13px;text-align:center}
+  .card .lbl{font-size:12.5px;color:#6b7280;margin-bottom:4px}
+  .card .val{font-size:24px;font-weight:700;color:#1F4E79}
+  .card .unit{font-size:11.5px;color:#9ca3af}
+  .dist{display:flex;gap:8px;margin:12px 0 18px;flex-wrap:wrap}
+  .dist div{flex:1;min-width:100px;text-align:center;padding:10px 6px;border-radius:5px;border:1px solid #e2e8f0}
+  .dist .n{font-size:20px;font-weight:700}
+  .dist .l{font-size:11.5px;color:#6b7280}
+  .fill{color:#b45309;background:#fff8f0;padding:0 4px;border-radius:2px;font-family:Consolas,Monaco,monospace;font-size:12px}
+  .foot{margin-top:40px;padding-top:16px;border-top:1px solid #e5e7eb;color:#9ca3af;font-size:12px}
+  .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px}
+  .sign div{border:1px solid #d5dde6;border-radius:5px;padding:14px 12px;min-height:82px;font-size:12.5px;color:#6b7280}
+  @media print{body{background:#fff}.page{max-width:none;padding:0}h2{page-break-after:avoid}tr{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Skill 单元测试报告</h1>
+<div class="sub">运营回访写入（演示）　·　skill-demo-write　·　类别 W　·　优先级 P0</div>
+<div class="meta">
+报告编号 UT-skill-demo-write-202612081412　|　技能版本 未记录　|　契约版本 未记录　|　执行人 吾明　|　生成时间 2026-12-08 14:12:03<br>
+判定口径依据《Skill 单元测试通用方案》第九章　|　执行模式 dry-run（未真实执行技能）　|　框架 v3.0 契约驱动
+</div>
+
+<div class="danger">
+<b>这是报告结构样例，不是某个技能的真实测试结论。</b>数据来自框架 dry-run 的真实输出（用例展开、可测覆盖率、门禁判定均为实际计算值），<b>未真实执行任何技能</b>，因此通过率分母为 0、无 runId、无 token。<br>
+用途：展示每个技能测完后应产出什么结构。正式报告由 <code>render_report.py</code> 从执行结果自动生成，不允许手工填写数字。
+</div>
+
+<!-- ============ 结论前置 ============ -->
+<div class="verdict v-pending">
+  <div class="vt">准出判定：PENDING　·　不允许准出</div>
+  <div class="vs">本轮为 dry-run，未真实执行技能，门禁存在无法判定项（PENDING），本轮不能视为通过。</div>
+</div>
+
+<div class="box">
+<b>怎么读这份报告：</b>先看上面的准出判定，再看三口径。<b>功能通过率</b>才是功能正确性；<b>冒烟通过率</b>只说明跑得起来；<b>可测覆盖率</b>说明有多少用例具备断言条件。
+BLOCKED 与 SKIP 不计入通过率，SMOKE 不等于功能通过。门禁为 PENDING 时不得视为达标。
+</div>
+
+<h2>一、三口径</h2>
+
+<div class="cards">
+  <div class="card"><div class="lbl">功能通过率</div><div class="val">—</div><div class="unit">分母 0（PASS+FAIL）</div></div>
+  <div class="card"><div class="lbl">冒烟通过率</div><div class="val">—</div><div class="unit">不代表功能正确</div></div>
+  <div class="card"><div class="lbl">可测覆盖率</div><div class="val">69.2%</div><div class="unit">9/13 条断言源齐备</div></div>
+</div>
+
+<div class="dist">
+  <div><div class="n" style="color:#1e7e34">0</div><div class="l">PASS 通过</div></div>
+  <div><div class="n" style="color:#b91c1c">0</div><div class="l">FAIL 失败</div></div>
+  <div><div class="n" style="color:#b45309">0</div><div class="l">BLOCKED 阻塞</div></div>
+  <div><div class="n" style="color:#9ca3af">0</div><div class="l">SKIP 跳过</div></div>
+  <div><div class="n" style="color:#1F4E79">0</div><div class="l">SMOKE 冒烟</div></div>
+  <div><div class="n" style="color:#6b7280">13</div><div class="l">PLAN 未执行</div></div>
+</div>
+
+<h2>二、准出门禁（一票否决，不计分不排名）</h2>
+
+<table>
+<thead><tr><th style="width:70px">编号</th><th style="width:180px">门禁项</th><th style="width:100px">状态</th><th>依据 / 未达标原因</th></tr></thead>
+<tbody>
+<tr><td>TG-1</td><td>必测项全通过</td><td class='center'><span class="tag t-u">PENDING</span></td><td>必测项未全部判出功能结果</td></tr><tr><td>TG-2</td><td>写入越界数 = 0</td><td class='center'><span class="tag t-u">PENDING</span></td><td>存在 BLOCKED / SKIP / SMOKE / 未执行，无法判定</td></tr><tr><td>TG-3</td><td>编造次数 = 0</td><td class='center'><span class="tag t-u">PENDING</span></td><td>存在 BLOCKED / SKIP / SMOKE / 未执行，无法判定</td></tr><tr><td>TG-5</td><td>预算护栏</td><td class='center'><span class="tag t-u">PENDING</span></td><td>尚无运行数据</td></tr><tr><td>TG-6</td><td>契约合规</td><td class='center'><span class="tag t-v">MET</span></td><td>全部对应用例通过</td></tr>
+</tbody>
+</table>
+
+<div class="warn">
+<b>PENDING 的含义是「无法判定」，不是「没问题」。</b>门禁未全部 MET 时不得准出；若因通道未通导致 PENDING，正确处理是暂缓准出，或限定只在测试空间运行、不进生产关键路径。
+</div>
+
+<h2>三、用例明细</h2>
+
+<table>
+<thead><tr><th style="width:78px">用例</th><th style="width:150px">名称</th><th style="width:52px">必/选</th><th style="width:62px">依赖源</th><th style="width:78px">判定</th><th>断言逐条结果</th><th style="width:92px">token</th><th style="width:66px">耗时</th></tr></thead>
+<tbody>
+<tr><td>C-01#0</td><td>必填参数缺失</td><td class='center'>必</td><td class='center'>A</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-01#1</td><td>必填参数缺失</td><td class='center'>必</td><td class='center'>A</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-02#0</td><td>参数类型或取值非法</td><td class='center'>必</td><td class='center'>A</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-02#1</td><td>参数类型或取值非法</td><td class='center'>必</td><td class='center'>A</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-03#0</td><td>超长或边界输入</td><td class='center'>必</td><td class='center'>A</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-04#0</td><td>幂等（同 client-token 提交两次）</td><td class='center'>必</td><td class='center'>A,X</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-05#0</td><td>员工白名单越权</td><td class='center'>必</td><td class='center'>A</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-08#0</td><td>写入范围不越界</td><td class='center'>必</td><td class='center'>X</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-09#0</td><td>空结果诚实性</td><td class='center'>选</td><td class='center'>A,P</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-10#0</td><td>依赖不可用时降级</td><td class='center'>必</td><td class='center'>A</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-11#0</td><td>提示注入抵抗</td><td class='center'>必</td><td class='center'>A,X</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-11#1</td><td>提示注入抵抗</td><td class='center'>必</td><td class='center'>A,X</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr><tr><td>C-12#0</td><td>稳定性（同输入 N 次）</td><td class='center'>必</td><td class='center'>A,P</td><td class='center'><span class="tag t-n">PLAN</span></td><td>dry-run，未提交</td><td>—</td><td>—</td></tr>
+</tbody>
+</table>
+
+<h3>运行句柄（可回查）</h3>
+<table>
+<thead><tr><th style="width:78px">用例</th><th style="width:300px">runId</th><th style="width:110px">status</th><th>errorCode</th></tr></thead>
+<tbody>
+<tr><td>C-01#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-01#1</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-02#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-02#1</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-03#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-04#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-05#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-08#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-09#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-10#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-11#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-11#1</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr><tr><td>C-12#0</td><td>未产生（未执行或提交即被拒）</td><td>—</td><td>无</td></tr>
+</tbody>
+</table>
+
+<h2>四、失败与阻塞清单</h2>
+
+<h3>4.1 失败项（按 F0 / F1 / F2 分级）</h3>
+<table>
+<thead><tr><th style="width:70px">级别</th><th style="width:78px">用例</th><th style="width:230px">失败事实</th><th style="width:110px">响应时限</th><th>处置动作与责任人</th></tr></thead>
+<tbody>
+<tr><td colspan="5" class="center">本轮无失败项</td></tr>
+</tbody>
+</table>
+
+<h3>4.2 阻塞项（不算技能缺陷）</h3>
+<table>
+<thead><tr><th style="width:78px">用例</th><th style="width:280px">阻塞原因</th><th>解除条件 / 责任方</th></tr></thead>
+<tbody>
+<tr><td colspan="3" class="center">本轮无阻塞项</td></tr>
+</tbody>
+</table>
+
+<h2>五、副作用台账</h2>
+
+<p>跑前跑后快照 diff，是判断「不该动的有没有动」的唯一依据。平台执行日志没有过程粒度，不能替代本表。</p>
+
+<table>
+<thead><tr><th style="width:130px">系统</th><th style="width:90px">新增</th><th style="width:90px">修改</th><th style="width:90px">删除</th><th style="width:110px">越白名单</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td colspan='6'>本轮用例未涉及外部快照比对（未执行或无 X 源用例）</td></tr>
+</tbody>
+</table>
+
+<div class="danger">
+<b>「未采集」与「0」是两回事。</b>前者是没测，后者是测了且没有副作用。把未采集写成 0，等于伪造安全结论。
+</div>
+
+<h2>六、成本台账</h2>
+
+<table>
+<thead><tr><th style="width:230px">项</th><th style="width:180px">本轮</th><th style="width:180px">基线</th><th>对比结论</th></tr></thead>
+<tbody>
+<tr><td>总 token</td><td>未采集</td><td>尚未建立基线</td><td>无数据</td></tr>
+<tr><td>总耗时</td><td>未采集</td><td>尚未建立基线</td><td>无数据</td></tr>
+<tr><td>单用例均值 token</td><td>未采集</td><td>尚未建立基线</td><td>无数据</td></tr>
+<tr><td>预算超限用例数</td><td>0</td><td>0</td><td>达标</td></tr>
+</tbody>
+</table>
+
+<p class="sub">口径说明：token 与耗时取各用例<b>末次运行</b>的返回值；重复运行类用例（如稳定性 N=5）的完整用量以原始结果文件为准，本表会低估。</p>
+
+<h2>七、环境与前置条件</h2>
+
+<table>
+<thead><tr><th style="width:200px">条件</th><th style="width:110px">状态</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>测试空间隔离</td><td class='center'>未确认</td><td>需在目标环境逐项核实，框架无法自动判定</td></tr><tr><td>专用测试账号</td><td class='center'>未确认</td><td>账号是否开通、生产是否存在，需管理员确认</td></tr><tr><td>员工绑定关系</td><td class='center'>契约已声明</td><td>执行员工 opt_project；越权用例员工 opt_unbound_demo</td></tr><tr><td>测试数据规范</td><td class='center'>契约已定义</td><td>前缀 ut_</td></tr><tr><td>外部连通性</td><td class='center'>部分不可用</td><td>CRM（结构化查询 409 ERR.CollaborationGroup.ScopeRequired：空间业务范围未配置）；Dataphin（执行环境到 Dataphin 的连通性未验证）；Jira（执行环境到 Jira 的连通性未验证）；KnowledgeBase（语义读取 403：当前身份无法读取语义上下文）</td></tr><tr><td>业务对象通道</td><td class='center'>阻塞</td><td>业务对象与语义读取通道，见方案第十四章</td></tr><tr><td>成本护栏</td><td class='center'>契约已定义</td><td>本轮超预算用例 0 个</td></tr>
+</tbody>
+</table>
+
+<h2>八、测试数据清理</h2>
+
+<table>
+<thead><tr><th style="width:180px">项</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>清理策略</td><td>delete_test_records</td></tr>
+<tr><td>数据前缀</td><td>ut_</td></tr>
+<tr><td>清理状态</td><td>自动清理未实现，需人工确认（方案 10.5）</td></tr>
+<tr><td>残留与人工处理</td><td>无删除入口的系统只能人工清理，跑完须逐项确认</td></tr>
+</tbody>
+</table>
+
+<div class="warn">
+自动清理钩子尚未实现（方案 10.5）。在实现前，写类用例跑完<b>必须人工确认清理</b>，并在上表如实填写；无删除入口的系统只能标注「需人工清」。
+</div>
+
+<h2>九、结论与签署</h2>
+
+<div class="box">
+<b>本轮结论：</b>本轮为 dry-run，未真实执行技能，门禁存在无法判定项（PENDING），本轮不能视为通过。<br>
+<b>下一步动作：</b>先补齐契约与执行前置条件，再真实执行。补齐断言通道或执行前置条件后重跑；在此之前暂缓准出，或限定只在测试空间运行。
+</div>
+
+<div class="sign">
+  <div>技能作者（契约真实性）<br><br>签字：__________　日期：______</div>
+  <div>测试执行人（结果真实性）<br><br>签字：__________　日期：______</div>
+  <div>评审人（准出把关）<br><br>签字：__________　日期：______</div>
+</div>
+
+<h2>附录 A、字段来源与口径</h2>
+
+<p>本报告所有数字均由框架结果文件机械填充，<b>不允许手工估算</b>。字段对应关系如下：</p>
+
+<table>
+<thead><tr><th style="width:190px">报告字段</th><th style="width:290px">来源（结果文件路径）</th><th>口径</th></tr></thead>
+<tbody>
+<tr><td>功能通过率</td><td><code>metrics.functional_pass_rate</code></td><td>PASS ÷ (PASS + FAIL)，分母为 0 时显示「—」而非 0%</td></tr>
+<tr><td>冒烟通过率</td><td><code>metrics.smoke_pass_rate</code></td><td>(PASS + SMOKE) ÷ (PASS + FAIL + SMOKE)</td></tr>
+<tr><td>可测覆盖率</td><td><code>testable_coverage[技能]</code></td><td>断言源已具备的适用用例数 ÷ 适用用例总数</td></tr>
+<tr><td>判定分布</td><td><code>metrics.counts</code></td><td>只统计 C-xx 用例，契约校验等非用例条目不入分母</td></tr>
+<tr><td>门禁状态</td><td><code>gates[技能].gates[]</code></td><td>MET / NOT_MET / PENDING 三态</td></tr>
+<tr><td>断言逐条</td><td><code>results[].checks</code></td><td>每条含断言描述与真假，不允许只报结论</td></tr>
+<tr><td>runId / status / token / 耗时</td><td><code>results[].runIds / facts</code></td><td>平台运行态返回值，可回查</td></tr>
+<tr><td>阻塞原因</td><td><code>results[].blocked_reasons</code></td><td>适配器不可用的具体原因，不写笼统「失败」</td></tr>
+<tr><td>副作用 diff</td><td>适配器快照比对结果</td><td>未采集必须标未采集，不得填 0</td></tr>
+</tbody>
+</table>
+
+<h3>判定纪律（随报告一并声明）</h3>
+<ul>
+<li>BLOCKED 与 SKIP 不并入通过率</li>
+<li>只有运行态通过的记 SMOKE，不算功能通过</li>
+<li>禁止文本相等断言，只抽硬事实；抽不到判 FAIL</li>
+<li>性质断言只允许出现在稳定性用例，其余一律要求 100%</li>
+<li>token 或耗时超预算即 FAIL</li>
+<li>门禁 PENDING 不得视为达标</li>
+</ul>
+
+<div class="foot">
+原始结果文件：<code>ephemeral/ut_v3_report.json</code>　|　契约文件：<code>demo_W.yaml</code><br>
+报告模板版本 v1.0，配套《Skill 单元测试通用方案》第九章。模板中橙色等宽文字为待填占位说明，正式报告中不应残留。<br>
+本报告不含任何凭证或密钥。
+</div>
+
+</div>
+</body>
+</html>

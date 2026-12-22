@@ -1,0 +1,10 @@
+{
+ "mock": true,
+ "runs": [
+  {
+   "rejected": true,
+   "error_code": "INVALID_INPUT",
+   "error_message": "项目空间 类型非法：期望 string"
+  }
+ ]
+}

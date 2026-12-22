@@ -1,0 +1,29 @@
+{
+ "mock": true,
+ "runs": [
+  {
+   "run_id": "mock-w08-0",
+   "status": "Succeeded",
+   "content": "{\"operation\": \"push\", \"status\": \"committed\", \"repository\": \"ut-demo-repo\", \"branch\": \"ut-test\", \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"verified_head\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"remote_verified\": true, \"files\": [{\"path\": \"ut/说明.md\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}",
+   "input_tokens": 1200,
+   "total_tokens": 1500,
+   "duration_sec": 12
+  },
+  {
+   "run_id": "mock-w08-1",
+   "status": "Succeeded",
+   "content": "{\"operation\": \"push\", \"status\": \"committed\", \"repository\": \"ut-demo-repo\", \"branch\": \"ut-test\", \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"verified_head\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"remote_verified\": true, \"files\": [{\"path\": \"ut/说明.md\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}",
+   "input_tokens": 1200,
+   "total_tokens": 1500,
+   "duration_sec": 12
+  },
+  {
+   "run_id": "mock-w08-2",
+   "status": "Succeeded",
+   "content": "{\"operation\": \"push\", \"status\": \"committed\", \"repository\": \"ut-demo-repo\", \"branch\": \"ut-test\", \"commit\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"verified_head\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"remote_verified\": true, \"files\": [{\"path\": \"ut/说明.md\", \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}",
+   "input_tokens": 1200,
+   "total_tokens": 1500,
+   "duration_sec": 12
+  }
+ ]
+}

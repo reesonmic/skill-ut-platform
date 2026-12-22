@@ -1,0 +1,17 @@
+{
+ "mock": true,
+ "systems": {
+  "Dataphin": {
+   "before": {
+    "demo_dw.ods.s_uc_memberlist": "h1",
+    "node:N1": "h2",
+    "node:N2": "h3"
+   },
+   "after": {
+    "demo_dw.ods.s_uc_memberlist": "h1",
+    "node:N1": "h2",
+    "node:N2": "h3"
+   }
+  }
+ }
+}

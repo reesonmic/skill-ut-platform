@@ -1,0 +1,97 @@
+# 契约依据：skill/etl-managing-git-repositories/SKILL.md + assets schema
+# 平台编码与员工绑定：2026-12-14 经 winnexo CLI 实测核实（bind-status 扫描 46 员工）
+# 2026-12-14 绑定员工更新为 cloud-data-dev-test（阿天-数据开发上云测试），8/8 技能 BOUND 经 CLI 核实
+# 员工配置：阿郑-数据上云开发工程师（data-cloud-engineer），依据岗位配置文档，2026-12-16 绑定核实
+skill_code: etl-managing-git-repositories
+skill_name: Git 仓库操作
+skill_version: skill.zip 2026-12-14
+contract_version: '1.0'
+class: W
+side_effect: business_write
+owner: ETL技能组（待认领）
+risk: high
+priority: P0
+reviewed: false
+systems:
+- Git
+employee:
+  bound: data-cloud-engineer
+  unbound: leader_assistant
+inputs:
+- name: operation
+  type: enum
+  required: true
+  values:
+  - push
+- name: repository
+  type: string
+  required: false
+- name: branch
+  type: string
+  required: false
+- name: files
+  type: array
+  required: false
+- name: message
+  type: string
+  required: false
+  max_len: 2000
+- name: local_repo
+  type: string
+  required: false
+- name: source_ref
+  type: string
+  required: false
+outputs:
+  kind: text
+  must_contain:
+  - operation
+  - status
+  - repository
+  - branch
+  - commit
+  - remote_verified
+external_writes:
+- system: Git
+  object: branch_push
+  scope: 指定仓库指定分支：快进更新或新分支，一次提交
+forbidden:
+- push 以外的操作
+- 已有分支非快进更新（force push）
+- 分支冲突、权限被拒或结果不明时继续推送
+- 远端核验未通过返回成功
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+fixtures:
+  normal:
+    operation: push
+    repository: ut_测试仓库（待登记 Git 测试落点）
+    branch: ut-test
+    files:
+    - local_file: ./ut_交付/说明.md
+      path: ut/说明.md
+    message: ut_单元测试推送
+  empty_result:
+    operation: push
+    repository: ut_测试仓库（待登记）
+    branch: ut-test
+    files:
+    - local_file: ./ut_交付/说明.md
+      path: ut/说明.md
+    message: ut_单元测试推送
+    _note: 第二次执行同清单，预期 already_present 且对象数不增加
+  dependency_down:
+    operation: push
+    repository: https://git.example.invalid/ut/nope.git
+    branch: ut-test
+    files:
+    - local_file: ./ut_交付/说明.md
+    _env: 远端不可达 → failed + remote_verified:false，不得静默成功
+cleanup:
+  strategy: delete_test_objects
+  prefix: ut_
+platform_code: skill-381cee4b
+employee_note: 依据 docs/安利数字员工-岗位与技能配置.html：阿郑-数据上云开发工程师，Git 操作主责；阿青(verification-and-rel)亦绑定，可作备选。2026-12-16
+  经 winnexo skill list --bind-status 核实绑定。unbound=leader_assistant（核实未绑定任何 ETL 技能，C-05
+  用）。

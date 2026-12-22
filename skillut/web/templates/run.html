@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}执行测试{% endblock %}
+{% block content %}
+<h1>执行单元测试</h1>
+<div class="card">
+  <form id="runform" method="post" action="{{ url_for('run_submit') }}">
+    <label>选择待测技能</label>
+    <select name="skill_id" required onchange="location.href='{{ url_for('run_page') }}?skill='+this.value">
+      <option value="">— 请选择 —</option>
+      {% for s in skills %}
+      <option value="{{ s.id }}" {% if s.id==preselect %}selected{% endif %}>{{ s.name or s.code }}（{{ s.code }} · {{ s.class }}类）</option>
+      {% endfor %}
+    </select>
+
+    <div class="row">
+      <div class="col">
+        <label>执行模式</label>
+        <select name="mode"><option value="execute">真实执行</option><option value="dry-run">dry-run（仅展开，不调平台）</option></select>
+      </div>
+      <div class="col">
+        <label>执行器</label>
+        <select name="runner"><option value="chat">会话（真实平台·可见会话）</option><option value="winnexo">skill run（直接执行）</option><option value="mock">mock（夹具回放）</option></select>
+      </div>
+      <div class="col">
+        <label>写类授权</label>
+        <label style="font-weight:400"><input type="checkbox" name="allow_write" style="width:auto"> --allow-write（W/C/O 写类用例需要）</label>
+      </div>
+    </div>
+
+    {% if preselect and cases %}
+    <label>选择要执行的用例（默认全选）</label>
+    <div style="padding:4px 0;display:flex;align-items:center;gap:10px">
+      <button type="button" class="btn btn-sm btn-gray" onclick="setAll(true)">全选</button>
+      <button type="button" class="btn btn-sm btn-gray" onclick="setAll(false)">取消全选</button>
+      <span class="muted" id="selcount"></span>
+    </div>
+    <table>
+      <tr><th style="width:34px"><input type="checkbox" id="checkAll" style="width:auto" checked onclick="setAll(this.checked)"></th>
+          <th>用例</th><th>名称</th><th>必/选</th><th>来源</th><th>预期行为</th></tr>
+      {% for c in cases %}
+      <tr>
+        <td><input type="checkbox" name="case_keys" value="{{ c.case_key }}" class="case-check" style="width:auto" checked onchange="syncCount()"></td>
+        <td><code>{{ c.case_key }}</code></td><td>{{ c.name }}</td><td>{{ c.level }}</td><td>{{ c.origin }}</td>
+        <td>{{ c.expected.behavior if c.expected else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="muted">请先选择技能以加载用例列表。</p>
+    {% endif %}
+
+    <p><button class="btn" type="submit">▶ 执行选中用例</button>
+       <span class="muted">长任务后台运行，提交后跳转执行页看实时进度</span></p>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">最近执行</h2>
+  <p class="muted">完整列表见 <a href="{{ url_for('executions') }}">执行记录</a>。</p>
+</div>
+
+<script>
+  function setAll(v){ document.querySelectorAll('.case-check').forEach(c=>c.checked=v); syncCount(); }
+  function syncCount(){
+    const boxes=[...document.querySelectorAll('.case-check')];
+    const n=boxes.filter(c=>c.checked).length;
+    const el=document.getElementById('selcount'); if(el) el.textContent=`已选 ${n} / ${boxes.length}`;
+    const all=document.getElementById('checkAll'); if(all) all.checked=(n===boxes.length && n>0);
+  }
+  syncCount();
+</script>
+{% endblock %}

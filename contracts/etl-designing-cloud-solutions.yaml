@@ -1,0 +1,115 @@
+# 契约依据：skill/etl-designing-cloud-solutions/SKILL.md + assets schema
+# 平台编码与员工绑定：2026-12-14 经 winnexo CLI 实测核实（bind-status 扫描 46 员工）
+# 2026-12-14 绑定员工更新为 cloud-data-dev-test（阿天-数据开发上云测试），8/8 技能 BOUND 经 CLI 核实
+# 员工配置：阿郑-数据上云开发工程师（data-cloud-engineer），依据岗位配置文档，2026-12-16 绑定核实
+skill_code: etl-designing-cloud-solutions
+skill_name: 新增上云方案设计
+skill_version: skill.zip 2026-12-14
+contract_version: '1.0'
+class: G
+side_effect: file_only
+owner: ETL技能组（待认领）
+risk: medium
+priority: P2
+reviewed: false
+systems:
+- Filesystem
+employee:
+  bound: data-cloud-engineer
+  unbound: leader_assistant
+inputs:
+- name: meta
+  type: object
+  required: true
+- name: source
+  type: object
+  required: true
+- name: table
+  type: object
+  required: true
+- name: schedule
+  type: object
+  required: true
+outputs:
+  kind: text
+  must_contain:
+  - cloud_table
+  - generated_at
+  - req
+  - columns
+  - resources
+external_writes: []
+forbidden:
+- 建表、运行或发布（仅设计）
+- 处理多源表、分钟调度、仅保留增量流水的目标表
+- 加密配置冲突时拆分节点或替换密钥
+- 丢失源字段顺序、大小写、精度
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+fixtures:
+  normal:
+    meta:
+      project_name: demo_dev
+      project_id: 90001
+      sync_mode: full
+    source:
+      system_name: 用户中心
+      system_code: uc
+      db_type: MYSQL
+      datasource_name: etl_user_center
+      data_source_id: '91001'
+      db_name: demo_member
+      project_name: amway_ods
+      project_id: 90002
+      table_name: MemberList
+      table_comment: 会员清单
+    table:
+      columns:
+      - name: MemberID
+        type: BIGINT
+        comment: 会员编号
+        target_name: memberid
+        target_type: BIGINT
+    schedule:
+      frequency: DAILY
+      cron: 0 0 6 * * ?
+      upstream_node_name: vt_uc_0600_start
+  empty_result:
+    meta:
+      project_name: demo_dev
+      project_id: 90001
+      sync_mode: delta
+    source:
+      system_code: uc
+      datasource_name: etl_user_center
+      table_name: MemberList
+    table:
+      columns:
+      - name: MemberID
+        type: BIGINT
+    schedule:
+      frequency: DAILY
+      cron: 0 0 6 * * ?
+      upstream_node_name: vt_uc_0600_start
+    _note: 增量缺合并键与取数依据，应返回 INVALID_REQUIREMENT 而非猜测
+  dependency_down:
+    meta:
+      project_name: demo_dev
+      project_id: 90001
+      sync_mode: full
+    source:
+      system_code: uc
+      table_name: MemberList
+    table:
+      columns: []
+    schedule:
+      frequency: DAILY
+      cron: 0 0 6 * * ?
+    _env: 空间资料缺少《上云场景说明及开发要求.md》/《Git产出物规范.md》
+cleanup:
+  strategy: delete_test_objects
+  prefix: ut_
+platform_code: skill-82d1086b
+employee_note: 依据 docs/安利数字员工-岗位与技能配置.html：阿郑-数据上云开发工程师，方案设计主责。2026-12-16 经 winnexo
+  skill list --bind-status 核实绑定。unbound=leader_assistant（核实未绑定任何 ETL 技能，C-05 用）。

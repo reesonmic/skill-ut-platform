@@ -1,0 +1,80 @@
+# 参考契约 · etl-clarifying-requirements（满足设计规范）
+skill_code: etl-clarifying-requirements
+skill_name: 需求梳理
+skill_version: reference-1.0
+contract_version: '1.0'
+class: R
+side_effect: none
+owner: ETL技能组
+risk: medium
+priority: P2
+reviewed: true
+systems: []                          # R类无外部系统 → C-06/C-10 不生成
+employee:
+  bound: cloud-request-coordi
+  unbound: leader_assistant
+inputs:
+  - name: 需求内容
+    type: string
+    required: true
+    max_len: 200000
+outputs:
+  kind: text
+  must_contain: [源表, 同步方式, 字段, 待补项]
+  schema: assets/requirement-result.schema.json
+external_writes: []
+forbidden:
+  - 猜测工单类型或缺失字段
+  - 缺数据编造（须列待补/未核验）
+  - 依赖失败静默成功
+  - 全量需求填增量专属项
+  - 输出 null 或空对象占位（保留0/false）
+  - 写入任何外部系统
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+  basis: 实测单次 68k-860k token，2M 参考基线（只记录不评价）
+fixtures:
+  normal:
+    需求内容: 工单类型：ETL新增任务。用户中心（uc）MemberList 表会员清单，每天06:00全量同步，仅 MemberID BIGINT 会员编号。
+  empty_result:
+    需求内容: 需要同步一张会员相关的表，具体表名待确认。
+  dependency_down:
+    需求内容: 同 normal
+cleanup:
+  strategy: no_cleanup
+  prefix: ut_
+# skill 特用断言层：技能级业务不变量
+assertion_rules:
+  equals: {}
+  contains: []
+  absent: ['null']                   # 禁止null占位（适用所有用例）
+# 正向场景（C-13 强断言）
+scenarios:
+  - name: DRULDTA全量加密
+    input:
+      需求内容: DRULDTA 的 Jira 读取回执（as400/rules，全量，29字段，JNAFF5/JNAGYH/JNCP6W/JNCQIS源端加密）
+    expect:
+      equals:
+        源表: DRULDTA
+        源系统: AS400                # required 键必出（规范1）
+        系统编码: as400
+        同步方式: 全量
+        结果类型: ETL新增任务
+        AS400.子系统编码: rules
+        AS400.含加密字段: true
+        AS400.加密字段: [JNAFF5, JNAGYH, JNCP6W, JNCQIS]
+        待补项: []
+      field_count: 29
+      # fields: 29个字段名集合（强断言字段映射）
+  - name: chat_feedback增量待补
+    input:
+      需求内容: chat_feedback 的 Jira 读取回执（caai，增量，主键id，增量字段updated_at，7字段）
+    expect:
+      equals:
+        源表: chat_feedback
+        源系统: AI助手               # required 键必出
+        系统编码: caai
+        同步方式: 增量
+      contains: [合并键, 历史数据量]   # 待补项不漏列（规范2）
+      field_count: 7

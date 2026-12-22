@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "project_name": "demo_ods_dev",
+    "sync_mode": "delta",
+    "project_id": 10001
+  },
+  "source": {
+    "system_name": "演示物流系统",
+    "system_code": "demo",
+    "db_type": "oracle",
+    "datasource_name": "demo_logistics_oracle",
+    "data_source_id": "000203",
+    "db_name": "DEMO_LOGISTICS",
+    "table_name": "SHIPMENT_LINE",
+    "table_comment": "发运行明细",
+    "project_id": 10002,
+    "project_name": "demo_ingest_dev",
+    "primary_key": [
+      "SITE_CODE",
+      "LINE_ID"
+    ],
+    "increment_field": "UPDATED_AT"
+  },
+  "table": {
+    "columns": [
+      {
+        "name": "SITE_CODE",
+        "type": "varchar2(12)",
+        "comment": "站点代码",
+        "target_name": "site_code",
+        "target_type": "STRING"
+      },
+      {
+        "name": "LINE_ID",
+        "type": "number(15,0)",
+        "comment": "发运行号",
+        "target_name": "shipment_line_id",
+        "target_type": "BIGINT"
+      },
+      {
+        "name": "PARTNER_TOKEN",
+        "type": "varchar2(160)",
+        "comment": "合作方标识",
+        "target_name": "partner_token",
+        "target_type": "STRING",
+        "encryption": "src"
+      },
+      {
+        "name": "CONTACT_NAME",
+        "type": "varchar2(80)",
+        "comment": "联系人",
+        "target_name": "contact_name",
+        "target_type": "STRING",
+        "encryption": "pii"
+      },
+      {
+        "name": "MOBILE",
+        "type": "varchar2(32)",
+        "comment": "手机号",
+        "target_name": "mobile",
+        "target_type": "STRING",
+        "encryption": "pii"
+      },
+      {
+        "name": "CONSIGNEE_ADDRESS",
+        "type": "varchar2(512)",
+        "comment": "收货地址",
+        "target_name": "consignee_address",
+        "target_type": "STRING",
+        "decryption": "ecom",
+        "encryption": "pii"
+      },
+      {
+        "name": "UPDATED_AT",
+        "type": "date",
+        "comment": "最后更新时间",
+        "target_name": "updated_at",
+        "target_type": "DATETIME"
+      }
+    ]
+  },
+  "schedule": {
+    "frequency": "DAILY",
+    "cron": "0 30 5 * * ?",
+    "upstream_node_name": "vt_demo_0530_start"
+  }
+}

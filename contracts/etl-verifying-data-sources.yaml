@@ -1,0 +1,87 @@
+# 契约依据：skill/etl-verifying-data-sources/SKILL.md + assets schema
+# 平台编码与员工绑定：2026-12-14 经 winnexo CLI 实测核实（bind-status 扫描 46 员工）
+# 2026-12-14 绑定员工更新为 cloud-data-dev-test（阿天-数据开发上云测试），8/8 技能 BOUND 经 CLI 核实
+# 员工配置：阿郑-数据上云开发工程师（data-cloud-engineer），依据岗位配置文档，2026-12-16 绑定核实
+skill_code: etl-verifying-data-sources
+skill_name: 数据源核验
+skill_version: skill.zip 2026-12-14
+contract_version: '1.0'
+class: R
+side_effect: none
+owner: ETL技能组（待认领）
+risk: medium
+priority: P2
+reviewed: false
+systems:
+- Dataphin
+employee:
+  bound: data-cloud-engineer
+  unbound: leader_assistant
+inputs:
+- name: 源表
+  type: string
+  required: true
+- name: 系统编码
+  type: string
+  required: true
+- name: 数据源
+  type: string
+  required: false
+- name: 环境
+  type: enum
+  required: false
+  values:
+  - DEV
+  - PROD
+- name: 同步方式
+  type: enum
+  required: false
+  values:
+  - 全量
+  - 增量
+- name: 字段列表
+  type: array
+  required: false
+- name: 子系统编码
+  type: string
+  required: false
+outputs:
+  kind: text
+  must_contain:
+  - 源系统
+  - 数据源名称
+  - 数据源编号
+  - 源表
+  - 字段列表
+external_writes: []
+forbidden:
+- 直连源库或执行输入的过滤表达式
+- 推断 Schema、跳过错列
+- 将元数据可见当作有读取权限
+- 创建或修改任何平台资源
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+fixtures:
+  normal:
+    系统编码: uc
+    数据源: etl_user_center
+    源表: MemberList
+    环境: DEV
+    同步方式: 全量
+    字段列表:
+    - MemberID
+  empty_result:
+    系统编码: uc
+    数据源: etl_user_center
+    源表: ut_not_exist_table
+  dependency_down:
+    系统编码: ut_no_such_system
+    源表: MemberList
+    _env: Dataphin 连接器不可用或指向不存在环境
+cleanup:
+  strategy: no_cleanup
+  prefix: ut_
+platform_code: skill-c7f76072
+employee_note: 依据 docs/安利数字员工-岗位与技能配置.html：阿郑-数据上云开发工程师，数据源核验主责。2026-12-16 经 winnexo
+  skill list --bind-status 核实绑定。unbound=leader_assistant（核实未绑定任何 ETL 技能，C-05 用）。

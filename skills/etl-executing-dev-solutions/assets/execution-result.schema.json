@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DEV 执行交接清单、阻断或失败回执",
+  "oneOf": [{"$ref": "#/$defs/handoff"}, {"$ref": "#/$defs/blocked"}],
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "names": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "receipt": {
+      "type": "object",
+      "required": ["kind", "name", "submit_id", "node_id"],
+      "properties": {
+        "kind": {"enum": ["task", "pipeline"]},
+        "name": {"$ref": "#/$defs/text"},
+        "submit_id": {"$ref": "#/$defs/text", "description": "实际提交版本 ID。"},
+        "node_id": {"$ref": "#/$defs/text", "description": "实际节点 ID。"}
+      }
+    },
+    "handoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_table", "sync_mode", "project_id", "resources"],
+      "properties": {
+        "target_table": {"$ref": "#/$defs/text"},
+        "sync_mode": {"enum": ["full", "delta"]},
+        "project_id": {"$ref": "#/$defs/text", "description": "DEV 目标项目 ID，保留字符串原值。"},
+        "resources": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/receipt",
+            "required": ["depends_on"],
+            "properties": {"depends_on": {"$ref": "#/$defs/names", "description": "本批须先发布的资源名。"}},
+            "unevaluatedProperties": false
+          }
+        }
+      }
+    },
+    "blocked": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason", "submitted", "blocked_resources", "runs"],
+      "properties": {
+        "status": {"enum": ["blocked", "failed"], "description": "条件未满足时为 blocked。不可恢复的执行错误或第 3 次重试仍失败时为 failed。"},
+        "reason": {"$ref": "#/$defs/text"},
+        "submitted": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/receipt", "unevaluatedProperties": false}
+        },
+        "blocked_resources": {"$ref": "#/$defs/names"},
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "result"],
+            "properties": {
+              "name": {"$ref": "#/$defs/text"},
+              "scope": {"$ref": "#/$defs/text", "description": "已知的运行阶段及日期、分区或分片。"},
+              "submit_id": {"$ref": "#/$defs/text", "description": "本次运行所用的提交版本。"},
+              "node_id": {"$ref": "#/$defs/text"},
+              "instance_id": {"$ref": "#/$defs/text", "description": "查到时填写平台实际运行实例 ID。"},
+              "result": {"enum": ["SUCCEEDED", "FAILED", "RUNNING", "UNKNOWN"]}
+            },
+            "if": {"properties": {"result": {"enum": ["SUCCEEDED", "FAILED"]}}},
+            "then": {"required": ["instance_id"]}
+          }
+        }
+      }
+    }
+  }
+}

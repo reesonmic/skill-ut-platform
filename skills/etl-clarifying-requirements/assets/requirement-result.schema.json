@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "单表需求结果",
+  "description": "每次返回一个对象。单表需求返回业务字段和待补项，多源表或执行重试耗尽时返回异常。",
+  "type": "object",
+  "oneOf": [
+    {"$ref": "#/$defs/requirement"},
+    {"$ref": "#/$defs/error"}
+  ],
+  "$defs": {
+    "requirement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["待补项"],
+      "properties": {
+        "结果类型": {
+          "description": "需求内容中的工单类型。缺失或无法确定时，在顶层登记“工单类型”。",
+          "enum": ["ETL新增任务", "ETL变更任务", "ETL运维任务"]
+        },
+        "需求标识": {"$ref": "#/$defs/text"},
+        "标题": {"$ref": "#/$defs/text"},
+        "源系统": {"$ref": "#/$defs/text"},
+        "系统编码": {"$ref": "#/$defs/text"},
+        "项目空间": {"$ref": "#/$defs/text"},
+        "数据源": {"$ref": "#/$defs/text"},
+        "数据库类型": {"$ref": "#/$defs/text"},
+        "源表": {"$ref": "#/$defs/text"},
+        "表注释": {"$ref": "#/$defs/text"},
+        "目标表": {"$ref": "#/$defs/text"},
+        "同步方式": {"enum": ["全量", "增量"]},
+        "同步范围": {"$ref": "#/$defs/text", "description": "需求中明确的业务数据范围。"},
+        "调度": {"$ref": "#/$defs/text"},
+        "主键": {"$ref": "#/$defs/names", "description": "需求明确给出的源表主键，全量同步时也可保留。"},
+        "合并键": {"$ref": "#/$defs/names", "description": "增量同步使用的合并键。主键明确用于合并时可填入。"},
+        "增量字段": {"$ref": "#/$defs/names"},
+        "取数条件": {"$ref": "#/$defs/text", "description": "优先保留需求给出的增量条件及其边界、变量。MongoDB 查询按原文字符串返回。未提供条件时使用空间资料《上云场景说明及开发要求.md》第 6.1 节的适用模板。"},
+        "数据量": {"$ref": "#/$defs/volume"},
+        "AS400": {"$ref": "#/$defs/as400"},
+        "字段保护说明": {"$ref": "#/$defs/text"},
+        "字段": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/column"}},
+        "待补项": {"$ref": "#/$defs/gaps"}
+      },
+      "allOf": [
+        {
+          "if": {"not": {"required": ["结果类型"]}},
+          "then": {"properties": {"待补项": {"contains": {"properties": {"缺项": {"const": "工单类型"}}}}}}
+        },
+        {
+          "if": {"not": {"required": ["源表"]}},
+          "then": {"properties": {"待补项": {"contains": {"properties": {"缺项": {"const": "源表"}}}}}}
+        },
+        {
+          "if": {"required": ["同步方式"], "properties": {"同步方式": {"const": "全量"}}},
+          "then": {"properties": {"合并键": false, "增量字段": false, "取数条件": false}}
+        },
+        {
+          "if": {"properties": {"待补项": {"items": {"properties": {"缺项": {"const": "工单类型"}}}}}},
+          "then": {"$ref": "#/$defs/completeTable"}
+        }
+      ]
+    },
+    "error": {
+      "type": "object", "additionalProperties": false,
+      "required": ["错误码", "错误说明"],
+      "properties": {
+        "错误码": {"enum": ["MULTIPLE_SOURCE_TABLES", "RETRY_EXHAUSTED"]},
+        "错误说明": {"$ref": "#/$defs/text"}
+      }
+    },
+    "text": {"type": "string", "pattern": "\\S"},
+    "names": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+    "gaps": {"type": "array", "items": {"$ref": "#/$defs/gap"}},
+    "gap": {
+      "type": "object", "additionalProperties": false,
+      "required": ["缺项", "待确认事项", "状态"],
+      "properties": {
+        "缺项": {"$ref": "#/$defs/text"},
+        "已知信息": {"$ref": "#/$defs/text"},
+        "待确认事项": {"$ref": "#/$defs/text"},
+        "状态": {"enum": ["待需求方确认", "待平台核实"]}
+      }
+    },
+    "completeTable": {
+      "description": "单表所需信息均已明确时，每项适用的必填信息应齐全。",
+      "required": ["系统编码", "源表", "同步方式", "调度", "表注释", "字段"],
+      "properties": {
+        "字段": {"items": {"required": ["字段名", "类型", "注释"]}},
+        "AS400": {"required": ["子系统编码", "含加密字段"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"同步方式": {"const": "增量"}}},
+          "then": {"required": ["合并键", "增量字段", "取数条件"]}
+        },
+        {
+          "if": {"required": ["数据库类型"], "properties": {"数据库类型": {"pattern": "^[Aa][Ss]400$"}}},
+          "then": {"required": ["AS400"]}
+        },
+        {
+          "if": {"required": ["AS400"], "properties": {"AS400": {"properties": {"含加密字段": {"const": true}}}}},
+          "then": {"properties": {"AS400": {"required": ["加密字段"]}}}
+        }
+      ]
+    },
+    "quantity": {
+      "description": "保留数量及单位原文。材料直接给出数值时照录，包括零。",
+      "anyOf": [{"$ref": "#/$defs/text"}, {"type": "number", "minimum": 0}]
+    },
+    "volume": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "历史数据量": {"$ref": "#/$defs/quantity"}
+      }
+    },
+    "as400": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "子系统编码": {"$ref": "#/$defs/text"},
+        "含加密字段": {"type": "boolean"},
+        "加密字段": {"$ref": "#/$defs/names", "description": "确认有 AS400 加密字段时，列出全部已确认的字段原名。"}
+      },
+      "if": {"required": ["含加密字段"], "properties": {"含加密字段": {"const": false}}},
+      "then": {"properties": {"加密字段": false}}
+    },
+    "column": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "字段名": {"$ref": "#/$defs/text"},
+        "类型": {"$ref": "#/$defs/text"},
+        "注释": {"$ref": "#/$defs/text"},
+        "目标字段": {"$ref": "#/$defs/text"},
+        "保护要求": {"$ref": "#/$defs/protection"}
+      }
+    },
+    "protection": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "原文": {"$ref": "#/$defs/text"},
+        "处理方式": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

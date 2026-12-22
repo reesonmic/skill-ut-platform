@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}用例详情 {{ case.case_key }}{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+  <a href="{{ url_for('skills') }}">技能管理</a><span class="sep">/</span>
+  <a href="{{ url_for('skill_detail', skill_id=case.skill_id) }}">{{ skill.name if skill else case.skill_id }}</a><span class="sep">/</span>
+  <span class="cur">用例 {{ case.case_key }}</span>
+</div>
+{% endblock %}
+{% block content %}
+<h1>用例详情 <code>{{ case.case_key }}</code></h1>
+<p class="muted">所属技能：<a href="{{ url_for('skill_detail', skill_id=case.skill_id) }}">{{ skill.name if skill else case.skill_id }}</a></p>
+
+<div class="card">
+  <table>
+    <tr><th style="width:140px">用例编号</th><td><code>{{ case.case_key }}</code></td></tr>
+    <tr><th>模板</th><td>{{ case.template }}</td></tr>
+    <tr><th>名称</th><td>{{ case.name }}</td></tr>
+    <tr><th>必/选</th><td>{{ case.level }}</td></tr>
+    <tr><th>来源</th><td>{{ case.origin }}（ai=框架展开 / manual=人工 / excel=导入）</td></tr>
+    <tr><th>依赖源</th><td>{{ case.sources|join(', ') }}（A运行态 / P产物 / X外部快照）</td></tr>
+    <tr><th>断言</th><td>{{ case.assertion or '—' }}</td></tr>
+    <tr><th>创建/更新</th><td>{{ case.created_at }} / {{ case.updated_at }}</td></tr>
+  </table>
+</div>
+
+{% if payload %}
+<div class="card">
+  <h2 style="margin-top:0">执行载荷 payload</h2>
+  <p class="muted">实际发送给技能的 arguments / employee / client_token 等。</p>
+  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ payload }}</pre>
+</div>
+{% endif %}
+
+{% if scenario %}
+<div class="card">
+  <h2 style="margin-top:0">场景 scenario（C-13 正向用例）</h2>
+  <p class="muted">input=输入；expect=期望领域硬事实（equals 精确键值 / contains 必含 / absent 必不含）。</p>
+  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ scenario }}</pre>
+</div>
+{% endif %}
+
+{% if expected %}
+<div class="card">
+  <h2 style="margin-top:0">预期输出 expected</h2>
+  <p class="muted">behavior=期望行为；output=期望输出硬事实（equals 精确键值 / contains 必含 / absent 必不含）；error_code=期望错误码；side_effects=期望副作用。</p>
+  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px">{{ expected }}</pre>
+</div>
+{% endif %}
+
+<p>
+  <a class="btn" href="{{ url_for('case_edit', case_id=case.id) }}">编辑</a>
+  <a class="btn btn-gray" href="{{ url_for('skill_detail', skill_id=case.skill_id) }}">返回用例列表</a>
+</p>
+{% endblock %}

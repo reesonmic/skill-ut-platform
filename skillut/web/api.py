@@ -1,0 +1,212 @@
+# -*- coding: utf-8 -*-
+"""Web JSON API（/api/*）：供 CLI 远程客户端与 AI agent 驱动平台。
+
+复用 Service 业务层与 JobManager（执行在平台进程后台跑）。服务端渲染页面与 API 并存。
+本地工具，暂不含鉴权（绑定 127.0.0.1）；对外暴露需另加认证。
+"""
+import json
+import os
+
+from flask import Blueprint, current_app, jsonify, request
+
+bp = Blueprint("api", __name__, url_prefix="/api")
+
+
+def _svc():
+    return current_app.extensions["svc"]
+
+
+def _jobs():
+    return current_app.extensions["jobs"]
+
+
+def _err(msg, code=400):
+    return jsonify({"error": msg}), code
+
+
+def _body():
+    return request.get_json(silent=True) or {}
+
+
+# ---------------- skills ----------------
+@bp.route("/skills", methods=["GET"])
+def skills_list():
+    return jsonify({"skills": _svc().list_skills()})
+
+
+@bp.route("/skills/<int:skill_id>", methods=["GET"])
+def skill_get(skill_id):
+    s = _svc().get_skill(skill_id)
+    if not s:
+        return _err("skill 不存在", 404)
+    return jsonify({"skill": s, "cases": _svc().list_cases(skill_id),
+                    "executions": _svc().list_executions(skill_id, limit=20)})
+
+
+@bp.route("/skills/import", methods=["POST"])
+def skill_import():
+    path = (_body().get("path") or "").strip()
+    if not path or not os.path.exists(path):
+        return _err("需提供有效的 skill 包路径 path")
+    sid = _svc().import_skill(path)
+    return jsonify({"skill_id": sid})
+
+
+@bp.route("/skills/<int:skill_id>", methods=["DELETE"])
+def skill_delete(skill_id):
+    _svc().delete_skill(skill_id)
+    return jsonify({"ok": True})
+
+
+@bp.route("/skills/<int:skill_id>/contract", methods=["POST"])
+def skill_contract(skill_id):
+    contract = _body().get("contract")
+    if not isinstance(contract, dict):
+        return _err("需提供 contract 对象")
+    _svc().update_contract(skill_id, contract)
+    return jsonify({"ok": True})
+
+
+# ---------------- cases ----------------
+@bp.route("/skills/<int:skill_id>/cases", methods=["GET"])
+def cases_list(skill_id):
+    return jsonify({"cases": _svc().list_cases(skill_id)})
+
+
+@bp.route("/cases/<int:case_id>", methods=["GET"])
+def case_get(case_id):
+    c = _svc().get_case(case_id)
+    if not c:
+        return _err("用例不存在", 404)
+    return jsonify({"case": c})
+
+
+@bp.route("/skills/<int:skill_id>/cases", methods=["POST"])
+def cases_upload(skill_id):
+    body = _body()
+    cases = body.get("cases")
+    if isinstance(cases, dict):
+        cases = [cases]
+    if not isinstance(cases, list) or not cases:
+        return _err("需提供 cases 数组")
+    ids = _svc().upload_cases(skill_id, cases, origin=body.get("origin", "manual"))
+    return jsonify({"ids": ids})
+
+
+@bp.route("/cases/<int:case_id>", methods=["PUT"])
+def case_update(case_id):
+    if not _svc().get_case(case_id):
+        return _err("用例不存在", 404)
+    fields = _body().get("fields") or {}
+    _svc().update_case(case_id, fields)
+    return jsonify({"ok": True})
+
+
+@bp.route("/cases/<int:case_id>", methods=["DELETE"])
+def case_delete(case_id):
+    _svc().delete_case(case_id)
+    return jsonify({"ok": True})
+
+
+# ---------------- executions ----------------
+@bp.route("/executions", methods=["POST"])
+def exec_start():
+    body = _body()
+    skill_id = body.get("skill_id")
+    if not skill_id:
+        return _err("需提供 skill_id")
+    case_keys = body.get("case_keys") or []
+    case_filter = body.get("case_filter") or []
+    if not case_keys and not case_filter:
+        return _err("需至少指定 case_keys 或 case_filter")
+    mode = body.get("mode", "execute")
+    runner_kind = body.get("runner", "chat")
+    allow_write = bool(body.get("allow_write"))
+    execute = mode != "dry-run"
+    doctor = None
+    dpath = os.path.join(os.path.dirname(_svc().store.db_path), "doctor.json")
+    if os.path.isfile(dpath):
+        doctor = json.load(open(dpath, encoding="utf-8"))
+    exec_id = _jobs().submit(skill_id, case_filter=case_filter, mode=mode, allow_write=allow_write,
+                             execute=execute, runner_kind=runner_kind, doctor=doctor, case_keys=case_keys)
+    return jsonify({"exec_id": exec_id})
+
+
+@bp.route("/executions", methods=["GET"])
+def exec_list():
+    skill_id = request.args.get("skill", type=int)
+    return jsonify({"executions": _svc().list_executions(skill_id, limit=100)})
+
+
+@bp.route("/executions/<int:exec_id>", methods=["GET"])
+def exec_get(exec_id):
+    e = _svc().get_execution(exec_id)
+    if not e:
+        return _err("执行不存在", 404)
+    e.pop("report_html", None)
+    return jsonify({"execution": e, "running": _jobs().is_running(exec_id)})
+
+
+@bp.route("/executions/<int:exec_id>/status", methods=["GET"])
+def exec_status(exec_id):
+    e = _svc().get_execution(exec_id)
+    if not e:
+        return _err("执行不存在", 404)
+    return jsonify({"status": e["status"], "running": _jobs().is_running(exec_id), "error": e.get("error")})
+
+
+@bp.route("/executions/<int:exec_id>/log", methods=["GET"])
+def exec_log(exec_id):
+    e = _svc().get_execution(exec_id)
+    if not e:
+        return _err("执行不存在", 404)
+    return jsonify({"status": e["status"], "running": _jobs().is_running(exec_id),
+                    "lines": _svc().store.get_log_lines(exec_id)})
+
+
+@bp.route("/executions/<int:exec_id>/cases", methods=["GET"])
+def exec_cases(exec_id):
+    data = _svc().case_progress(exec_id)
+    if data is None:
+        return _err("执行不存在", 404)
+    data["running"] = _jobs().is_running(exec_id)
+    return jsonify(data)
+
+
+@bp.route("/executions/<int:exec_id>/report", methods=["GET"])
+def exec_report(exec_id):
+    html = _svc().get_report_html(exec_id)
+    if not html:
+        return _err("报告尚未生成", 404)
+    return current_app.response_class(html, mimetype="text/html")
+
+
+# ---------------- config / doctor ----------------
+@bp.route("/config", methods=["GET"])
+def config_get():
+    return jsonify({"config": _svc().get_winnexo_config()})
+
+
+@bp.route("/config", methods=["POST"])
+def config_set():
+    cfg = _body().get("config") or {}
+    _svc().set_winnexo_config(cfg)
+    return jsonify({"ok": True})
+
+
+@bp.route("/config/test", methods=["POST"])
+def config_test():
+    cfg = _body().get("config") or _svc().get_winnexo_config()
+    return jsonify({"result": _svc().test_connection(cfg)})
+
+
+@bp.route("/doctor", methods=["GET"])
+def doctor_get():
+    dpath = os.path.join(os.path.dirname(_svc().store.db_path), "doctor.json")
+    data = json.load(open(dpath, encoding="utf-8")) if os.path.isfile(dpath) else None
+    return jsonify({"doctor": data})
+
+
+@bp.route("/doctor/run", methods=["POST"])
+def doctor_run():
+    return jsonify({"doctor": _svc().doctor()})

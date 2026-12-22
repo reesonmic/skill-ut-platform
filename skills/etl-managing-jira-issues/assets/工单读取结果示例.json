@@ -1,0 +1,54 @@
+{
+  "success": true,
+  "action": "read",
+  "included": [
+    "description",
+    "comments",
+    "attachments"
+  ],
+  "issue": {
+    "key": "DEMO-42",
+    "id": "42",
+    "url": "https://jira.example.invalid/jira/browse/DEMO-42",
+    "summary": "确认订单同步时间",
+    "status": "Open",
+    "reporter": {
+      "displayName": "示例报告人"
+    },
+    "assignee": null,
+    "requirement_representative": {
+      "displayName": "示例需求代表"
+    },
+    "created": "2026-12-08 10:15",
+    "expected_completion_date": "2026-12-15",
+    "linked_issues": [],
+    "read_at": "2026-12-08T04:00:00+00:00",
+    "project": "DEMO",
+    "issue_type": "Task",
+    "labels": []
+  },
+  "description": "# 订单同步\n\n- 同步时间：每天 08:00\n- 完整字段清单见附件。\n\n## 字段\n\n| 字段名 | 类型 | 注释 | 目标字段 |\n| --- | --- | --- | --- |\n| `ORDER_ID` | `BIGINT` |  | `order_id` |",
+  "comments": [
+    {
+      "id": "301",
+      "author": {
+        "displayName": "示例需求代表"
+      },
+      "created": "2026-12-08T11:00:00.000+0800",
+      "body": "同步时间已确认。"
+    }
+  ],
+  "attachments": [
+    {
+      "id": "501",
+      "filename": "字段清单.xlsx",
+      "text": "[订单字段]\n字段名\t类型\t说明\norder_id\tBIGINT\t订单号\ncreated_at\tDATETIME\t下单时间"
+    },
+    {
+      "id": "502",
+      "filename": "补充说明.png",
+      "text": "历史订单从 2025 年 1 月起同步。"
+    }
+  ],
+  "complete": true
+}

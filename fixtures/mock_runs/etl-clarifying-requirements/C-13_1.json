@@ -1,0 +1,13 @@
+{
+ "mock": true,
+ "runs": [
+  {
+   "run_id": "mock-cl-c13b",
+   "status": "Succeeded",
+   "content": "{\"结果类型\": \"ETL新增任务\", \"源系统\": \"订单中心\", \"系统编码\": \"oc\", \"源表\": \"Orders\", \"同步方式\": \"全量\", \"字段\": [{\"字段名\": \"OrderID\", \"类型\": \"BIGINT\"}, {\"字段名\": \"Amount\", \"类型\": \"DECIMAL(18,2)\"}], \"待补项\": []}",
+   "input_tokens": 75000,
+   "total_tokens": 150000,
+   "duration_sec": 20
+  }
+ ]
+}

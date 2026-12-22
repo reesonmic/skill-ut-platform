@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}环境自检{% endblock %}
+{% block content %}
+<h1>环境自检（doctor）</h1>
+<form method="post" action="{{ url_for('doctor_run') }}" style="display:inline"><button class="btn">重新自检</button></form>
+<a class="btn btn-gray" href="{{ url_for('config') }}">⚙ WinNexO 环境配置</a>
+<p class="muted">环境自检只检查 winnexo 连接性（唯一执行通道）。Dataphin/Jira/Git 等系统经 winnexo 在平台侧访问，本机不直连，无需本机连通。</p>
+
+{% if data and not data.runner.available %}
+<div class="flash">执行通道不可用：{{ data.runner.reason }} → <a href="{{ url_for('config') }}">去配置页修复</a>（指定 CLI 路径/凭证；若 HTTP 403 HTML 则为 IP 白名单拦截，需 VPN/加白）。</div>
+{% endif %}
+
+{% if data %}
+<div class="card">
+  <h2 style="margin-top:0">执行通道（唯一检查项）</h2>
+  <p>winnexo：<span class="tag {% if data.runner.available %}t-pass{% else %}t-fail{% endif %}">{{ '可用' if data.runner.available else '不可用' }}</span>
+     <span class="muted">{{ data.runner.reason or '连接正常' }}</span></p>
+  <p class="muted">二进制：{{ data.runner.binary }}{% if data.runner.path %}（{{ data.runner.path }}）{% endif %} · 配置文件 {{ data.runner.config_file }}</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">其他系统（经 winnexo 访问，本机不直连）</h2>
+  <table>
+    <tr><th>系统</th><th>访问方式</th><th>X 源观测能力</th></tr>
+    {% for name, info in data.systems.items() %}
+    <tr><td>{{ name }}</td>
+        <td>{% if name=='Filesystem' %}本地产物断言{% else %}经 winnexo 平台侧访问{% endif %}</td>
+        <td>{% if name=='Filesystem' %}<span class="tag t-pass">可用</span>{% else %}<span class="muted">待平台提供（工具日志/查询接口）</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted">生成时间 {{ data.generated_at }} · Python {{ data.python }}</p>
+</div>
+{% else %}
+<p class="muted">尚未自检，点击上方按钮运行。</p>
+{% endif %}
+{% endblock %}

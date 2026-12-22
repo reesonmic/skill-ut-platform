@@ -1,0 +1,21 @@
+{
+  "target_table": "s_ebs_xx_ce_banks_v_recon_v",
+  "sync_mode": "full",
+  "project_id": "7011159797428992",
+  "resources": [
+    {
+      "kind": "task",
+      "name": "ddl_s_ebs_xx_ce_banks_v_recon_v",
+      "submit_id": "40280241",
+      "node_id": "n_8603226347578851328",
+      "depends_on": []
+    },
+    {
+      "kind": "pipeline",
+      "name": "imp_s_ebs_xx_ce_banks_v_recon_v",
+      "submit_id": "40280248",
+      "node_id": "n_8603264899205365760",
+      "depends_on": ["ddl_s_ebs_xx_ce_banks_v_recon_v"]
+    }
+  ]
+}

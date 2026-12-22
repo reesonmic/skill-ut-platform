@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ skill.name ~ ' 的执行记录' if skill else '执行记录' }}{% endblock %}
+{% block breadcrumb %}
+{% if skill %}
+<div class="breadcrumb">
+  <a href="{{ url_for('executions') }}">执行记录</a><span class="sep">/</span><span class="cur">{{ skill.name }}</span>
+</div>
+{% endif %}
+{% endblock %}
+{% block content %}
+<h1>{{ skill.name ~ ' 的执行记录' if skill else '执行记录' }}
+  {% if skill %}<a class="btn btn-sm btn-gray" href="{{ url_for('executions') }}">查看全部</a>{% endif %}</h1>
+<table>
+  <tr><th>#</th><th>技能</th><th>状态</th><th>模式</th><th>token</th><th>耗时</th><th>开始</th><th>结束</th><th></th></tr>
+  {% for e in execs %}
+  <tr><td>{{ e.id }}</td>
+      <td>{% if skill_id %}{{ e.skill_name }}{% else %}<a href="{{ url_for('executions', skill=e.skill_id) }}">{{ e.skill_name }}</a>{% endif %}</td>
+      <td><span class="tag {{ e.status|status_class }}">{{ e.status|status_label }}</span></td>
+      <td>{{ e.mode }}</td><td>{{ e.token_total or '—' }}</td><td>{{ e.duration_total or '—' }}s</td>
+      <td>{{ e.started_at }}</td><td>{{ e.finished_at or '—' }}</td>
+      <td><a class="btn btn-sm" href="{{ url_for('execution_detail', exec_id=e.id) }}">查看</a></td></tr>
+  {% else %}
+  <tr><td colspan="9" class="muted">暂无执行记录</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

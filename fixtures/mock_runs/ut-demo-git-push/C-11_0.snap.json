@@ -1,0 +1,14 @@
+{
+ "mock": true,
+ "systems": {
+  "Git": {
+   "before": {
+    "refs/heads/ut-test": "aaa",
+    "refs/heads/main": "ccc"
+   },
+   "after": {
+    "refs/heads/ut-test": "bbb"
+   }
+  }
+ }
+}

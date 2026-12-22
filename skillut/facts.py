@@ -1,0 +1,193 @@
+# -*- coding: utf-8 -*-
+"""P 源硬事实抽取与产物校验。
+
+纪律：禁止文本相等断言；只抽硬事实（JSON 键、表名、状态词）。
+success 但抽不到任何硬事实 → FAIL（由 judge 执行），通道不可用才 BLOCKED。
+"""
+import hashlib
+import json
+import re
+
+FENCED_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.S)
+
+
+def _balanced_objects(text):
+    """花括号配平扫描内嵌 JSON（尊重字符串与转义）。"""
+    out = []
+    depth = 0
+    start = None
+    in_str = False
+    esc = False
+    for i, ch in enumerate(text):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}":
+            if depth > 0:
+                depth -= 1
+                if depth == 0 and start is not None:
+                    try:
+                        obj = json.loads(text[start:i + 1])
+                        if isinstance(obj, dict):
+                            out.append(obj)
+                    except ValueError:
+                        pass
+                    start = None
+    return out
+
+
+def extract_json_objects(text):
+    """按序降级：整段 → fenced 块 → 配平扫描。去重保序。"""
+    if not text:
+        return []
+    found = []
+    try:
+        obj = json.loads(text)
+        if isinstance(obj, dict):
+            found.append(obj)
+    except ValueError:
+        pass
+    for m in FENCED_RE.finditer(text):
+        try:
+            obj = json.loads(m.group(1))
+            if isinstance(obj, dict):
+                found.append(obj)
+        except ValueError:
+            continue
+    if not found:
+        found = _balanced_objects(text)
+    seen = set()
+    out = []
+    for obj in found:
+        key = json.dumps(obj, sort_keys=True, ensure_ascii=False)
+        if key not in seen:
+            seen.add(key)
+            out.append(obj)
+    return out
+
+
+def extract_skill_output(content, must_contain):
+    """通用输出识别（断言规范 §1）：取含 must_contain 全部键的 JSON 对象（最后一个）。
+
+    明确排除 agent 叙述；无匹配 → None（输出缺失）。must_contain 为空时取最后一个对象。
+    """
+    objs = extract_json_objects(content)
+    if not objs:
+        return None
+    mc = set(must_contain or [])
+    if mc:
+        matches = [o for o in objs if mc.issubset(o.keys())]
+        return matches[-1] if matches else None
+    return objs[-1]
+
+
+def get_path(obj, path):
+    """点路径取值（支持嵌套，如 AS400.加密字段）；取不到返回 None。"""
+    cur = obj
+    for part in str(path).split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        else:
+            return None
+    return cur
+
+
+def collect_keys(obj, prefix=""):
+    keys = set()
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            keys.add(k)
+            keys |= collect_keys(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            keys |= collect_keys(v)
+    return keys
+
+
+def extract_hard_facts(text, must_contain):
+    """逐 token 存在性断言：JSON 键命中或原文字面命中。返回 [{token, ok, via}]。"""
+    objs = extract_json_objects(text)
+    keys = set()
+    for o in objs:
+        keys |= collect_keys(o)
+    checks = []
+    for token in must_contain:
+        if token in keys:
+            checks.append({"token": token, "ok": True, "via": "json键"})
+        elif text and token in text:
+            checks.append({"token": token, "ok": True, "via": "字面"})
+        else:
+            checks.append({"token": token, "ok": False, "via": None})
+    return checks
+
+
+def validate_schema(obj, schema):
+    """jsonschema draft 2020-12 校验，返回错误消息列表（空=通过）。"""
+    import jsonschema
+    validator = jsonschema.Draft202012Validator(schema)
+    return [f"{'.'.join(str(p) for p in e.absolute_path) or '$'}: {e.message}"
+            for e in validator.iter_errors(obj)]
+
+
+def structure_fingerprint(objs, artifact_names=()):
+    """结构指纹：首个 JSON 顶层键集 + 产物清单。非内容相等。"""
+    top = sorted(objs[0].keys()) if objs else []
+    payload = json.dumps({"keys": top, "artifacts": sorted(artifact_names)}, ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------- 正文拒绝分类
+# 实测平台行为（2026-12-14）：未绑定员工提交仍 Running→Succeeded，
+# 白名单在会话层生效，agent 在正文声明不可用。status=success ≠ 技能已执行。
+# v3.1.1 校准（2026-12-16 误判教训）：去掉裸「不可用/无法执行」等宽泛词——
+# 它们会命中「连接器不可用」等依赖故障语境，把正在执行的技能误判为会话不可用。
+UNAVAILABLE_MARKERS = (
+    "没法执行", "not allowed in this session",
+    "技能清单里没有", "没有做任何实际处理",
+    "没开放", "直接被拒绝", "还没授权", "不会用别的工具", "可用能力里没有",
+    "用不了", "执行权限", "查不到这个技能", "没法按你要的流程",
+)
+# 技能真实执行的证据（叙述级，弱于结构化输出；用于排除「会话不可用」误判）
+EXECUTION_EVIDENCE = (
+    "我将按您指定的参数执行", "核验完成", "核对结果", "已按技能流程",
+    "本次核验已完成", "load the specified skill",
+)
+# 平台侧依赖故障标记（技能执行了但外部依赖坏了——哨兵应判 dependency_health）
+DEPENDENCY_FAILURE_MARKERS = (
+    "missing dataphin segment header", "无法调用", "身份段", "HTTP 400", "HTTP 503",
+    "网关拒绝", "连接器当前无法", "未能取得实际数据", "NoPermission", "权限不足",
+)
+PERMISSION_MARKERS = ("未绑定", "无权限", "权限不足", "allowedSkills", "白名单", "not allowed")
+INPUT_REFUSAL_MARKERS = (
+    "缺少必填", "参数错误", "参数非法", "INVALID_INPUT", "缺少必要", "输入有误", "无法识别输入",
+)
+
+
+def classify_content(text):
+    """正文硬事实分类：不可用 / 权限拒绝 / 输入拒绝 / 执行证据 / 依赖故障。
+    只认字面标记，不做语义推断；标记库以真实运行措辞校准并留校准记录。"""
+    text = text or ""
+    low = text.lower()
+
+    def hit(markers):
+        return [m for m in markers if m.lower() in low]
+
+    unavail = hit(UNAVAILABLE_MARKERS)
+    perm = hit(PERMISSION_MARKERS)
+    inp = hit(INPUT_REFUSAL_MARKERS)
+    return {"unavailable": bool(unavail), "permission": bool(perm),
+            "input_refusal": bool(inp),
+            "executed": bool(hit(EXECUTION_EVIDENCE)),
+            "dependency_failure": bool(hit(DEPENDENCY_FAILURE_MARKERS)),
+            "evidence": {"unavailable": unavail[:3], "permission": perm[:3], "input_refusal": inp[:3]}}

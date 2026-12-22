@@ -1,0 +1,23 @@
+# 本地数据与凭证（数据库含 user_token，严禁提交）
+data/
+*.db
+*.db-journal
+
+# 技能包内的真实凭证（严禁提交）
+.skillhub/
+skills/etl-managing-jira-issues/.skillhub/secrets.json
+skills/etl-managing-git-repositories/assets/config.json
+
+# 本地运行结果
+runs/
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# 探针/临时产物
+wx_*.json
+wx_*.txt
+_test*
+*.log

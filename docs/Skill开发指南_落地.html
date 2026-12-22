@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill 开发指南 · 落地版</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;color:#1f2937;background:#eef2f7;line-height:1.75;font-size:15px}
+  .page{max-width:1200px;margin:0 auto;background:#fff;padding:56px 64px 80px}
+  h1{font-size:29px;color:#1F4E79;margin:0 0 6px}
+  .sub{color:#6b7280;font-size:14px}
+  .meta{color:#9ca3af;font-size:13px;border-bottom:3px solid #1F4E79;padding-bottom:18px;margin-bottom:32px}
+  h2{font-size:20px;color:#1F4E79;margin:44px 0 14px;padding-left:12px;border-left:5px solid #1F4E79}
+  h3{font-size:16px;color:#2c5f8a;margin:24px 0 10px}
+  h4{font-size:14.5px;color:#1F4E79;margin:18px 0 8px}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0 10px 22px;padding:0}
+  li{margin:6px 0}
+  table{width:100%;border-collapse:collapse;margin:16px 0 22px;font-size:13px}
+  th{background:#1F4E79;color:#fff;font-weight:600;padding:9px 10px;text-align:left;border:1px solid #d5dde6}
+  td{padding:8px 10px;border:1px solid #d5dde6;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fc}
+  code{background:#eef2f7;padding:1px 6px;border-radius:3px;font-family:Consolas,Monaco,monospace;font-size:12.5px;color:#1F4E79}
+  pre{background:#1f2937;color:#e5e7eb;padding:14px 16px;border-radius:5px;overflow-x:auto;font-size:12.5px;line-height:1.6}
+  pre code{background:none;color:inherit;padding:0}
+  .box{background:#f7f9fc;border-left:4px solid #1F4E79;padding:14px 18px;margin:18px 0;border-radius:0 4px 4px 0}
+  .warn{background:#fff8f0;border-left-color:#d97706}
+  .ok{background:#f2f9f4;border-left-color:#1e7e34}
+  .good{background:#f2f9f4;border-left:4px solid #1e7e34;padding:10px 14px;margin:8px 0;border-radius:0 4px 4px 0}
+  .bad{background:#fdf2f2;border-left:4px solid #b91c1c;padding:10px 14px;margin:8px 0;border-radius:0 4px 4px 0}
+  .lead{font-size:15px;color:#374151;background:#eef2f7;padding:16px 20px;border-radius:6px;margin:18px 0}
+  .check li{list-style:none;margin:8px 0}
+  .check li:before{content:"☐ ";color:#1F4E79;font-weight:bold}
+  .tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:12px;font-weight:600}
+  .t-v{background:#e6f4ea;color:#1e7e34}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Skill 开发指南 · 落地版</h1>
+<div class="sub">把设计规范从「验收标准」变成「开发指南」· 照着做即可开发出经得起强断言的 skill</div>
+<div class="meta">版本 v1.0 | 2026-12-18 | 配套：templates/ 可填充模板 · reference/clarifying/ 端到端参考实现 · 承《Skill 设计规范》《单元测试通用方案 v3.3》</div>
+
+<div class="lead">本指南给出：<b>SKILL.md 每节怎么写</b>、<b>业务事实怎么做到确定</b>、<b>可填充模板</b>、<b>端到端参考实现</b>、<b>设计→测试闭环</b>。开发者路径：复制模板填空 → 照写法规范写六节 → 用确定性技术 → 参考样例 → 平台跑强断言验收 → 按 FAIL 修设计。</div>
+
+<h2>第一部分 · SKILL.md 结构规范 + 写法</h2>
+<p>WinNexO skill 核心 = SKILL.md（提示词）+ assets（schema/示例）+ scripts（确定性逻辑）。SKILL.md 六节，每节映射设计规范并给具体写法。</p>
+
+<h3>节 1 · 触发与职责</h3>
+<p><span class="tag t-v">映射</span> 副作用声明（规范4）、可测性（规范9）。一句话职责明确做什么不做什么；显式声明副作用类别（R/G/W/C/O）；写明调用边界。</p>
+<div class="good">✅ 好：「每次梳理<b>一张</b>源表上云需求，返回结构化 JSON。<b>只读分析，不写任何外部系统（R 类）</b>。多张源表返回异常。」</div>
+<div class="bad">❌ 坏：「处理需求。」（职责模糊、副作用未声明、边界不清）</div>
+
+<h3>节 2 · 输入与前置条件</h3>
+<p><span class="tag t-v">映射</span> 输入鲁棒（规范7）、契约化（规范1）。列输入字段/类型/必填性（与 contract.inputs 一致）；写前置资料依赖；缺输入行为预告（拒绝/待补，不猜）。</p>
+<div class="good">✅ 好：「输入为需求内容（string，必填）。前置：空间资料含《上云场景说明》。输入为空返回待补项（缺项=需求内容/源表），不猜值。」</div>
+
+<h3>节 3 · 执行步骤（确定性核心）</h3>
+<p><span class="tag t-v">映射</span> 确定性（规范3）、诚实性（规范2）、真实拒绝（规范5）。分 Step 规则化；业务事实用确定规则；缺项判定全覆盖；LLM 限定措辞。</p>
+<div class="good">✅ 好（缺项判定）：「Step 2 逐项核对：① 增量未明确合并键 → 待补项列『合并键』；② 常规上云未给历史数据量 → 待补项列『历史数据量』；③ …。每项独立判定，不漏列。」</div>
+<div class="bad">❌ 坏：「梳理待补项。」（无判定条件，LLM 随意决定 → chat_feedback 待补项=[] 漏列根源）</div>
+
+<h3>节 4 · 结果判定</h3>
+<p><span class="tag t-v">映射</span> 诚实性（规范2）、错误显式化（规范8）、真实拒绝（规范5）。重试策略与终止（RETRY_EXHAUSTED+归因）；缺项/冲突/多源表处理（明确错误码）；省略空值（不输出 null，保留 0/false）；拒绝是行为（多源表只返回错误码，不产出结果）。</p>
+<div class="good">✅ 好：「多源表 → 错误码 MULTIPLE_SOURCE_TABLES，说明列源表名，<b>不返回字段结果</b>。重试 3 次仍失败 → RETRY_EXHAUSTED + 步骤+原因。」</div>
+
+<h3>节 5 · 输出与交接</h3>
+<p><span class="tag t-v">映射</span> 契约化（规范1）、可测性（规范9）。输出 JSON 的 required 键清单（每次必出，含 源系统）；区分硬事实键（稳定）与描述键（措辞可变）；引用 output schema；给输出示例。</p>
+<div class="good">✅ 好：「输出 JSON 顶层必含：结果类型/需求标识/源系统/系统编码/源表/同步方式/字段/待补项（见 schema required）。源系统按《上云系统清单》匹配，<b>每次必出</b>。字段保护说明为描述性文本。」</div>
+<div class="bad">❌ 坏：「返回 JSON。」（无 required 键 → 源系统 时有时无）</div>
+
+<h3>节 6 · 验收用例</h3>
+<p><span class="tag t-v">映射</span> 可测性（规范9）、闭环。给正向/拒绝/边界验收例（与 contract.scenarios 对应），直接成为平台 C-13 测试场景。</p>
+<div class="good">✅ 好：「同步 Orders 附件再提 Orders → 一张表结果；明确 Orders+OrderLines → 多表异常；AS400 无加密说明 → 含加密字段=false。」</div>
+
+<h2>第二部分 · 确定性技术指南（怎么做到业务事实稳定）</h2>
+<p>LLM 天然抖动。「业务事实确定化」靠以下技术，不是靠嘱咐 LLM「要稳定」：</p>
+<table>
+<thead><tr><th>技术</th><th>做法</th><th>解决</th></tr></thead>
+<tbody>
+<tr><td>1 · 业务映射规则化/脚本化</td><td>字段名/类型/注释映射、加密识别、同步方式判定用明确规则或 scripts 计算，不让 LLM 自由生成。例：加密字段=扫描「加密说明」列非空的字段名。</td><td>业务事实确定</td></tr>
+<tr><td>2 · LLM 限定编排与措辞</td><td>LLM 负责理解输入/编排步骤/描述措辞；<b>不</b>负责决定业务事实值。业务事实来自规则/输入声明。</td><td>事实与措辞分离</td></tr>
+<tr><td>3 · schema 强制结构化输出</td><td>output schema 声明 required 键+类型，强制每次必出（源系统不再缺失）；schema 校验缺键即重试/报错。</td><td>required 键稳定</td></tr>
+<tr><td>4 · few-shot 示例稳定化</td><td>assets 给标准输出示例，few-shot 锚定结构与措辞风格；覆盖典型场景（全量/增量/加密/多表异常）。</td><td>减少漂移</td></tr>
+<tr><td>5 · 缺项判定 checklist 化</td><td>待补项判定写成显式 checklist（每项判定条件）逐项执行。例：增量→查合并键；常规上云→查历史数据量。</td><td>待补项不漏列</td></tr>
+<tr><td>6 · 拒绝路径硬中断</td><td>拒绝条件命中 → 立即返回错误码，不进入产出步骤（行为拒绝，非叙述）。</td><td>真实拒绝</td></tr>
+</tbody>
+</table>
+<div class="box"><b>验证</b>：确定性靠 C-12 稳定性 N=5 验证（≥4/5 业务事实一致）。设计时用上述技术，测试时强断言验收。</div>
+
+<h2>第三部分 · 可填充模板（templates/）</h2>
+<table>
+<thead><tr><th>模板</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>templates/SKILL.template.md</code></td><td>SKILL.md 六节骨架，含写法提示与占位符，填空即符合结构规范</td></tr>
+<tr><td><code>templates/contract.template.yaml</code></td><td>契约骨架（inputs/outputs/forbidden/class/budget/scenarios/assertion_rules）</td></tr>
+<tr><td><code>templates/output.schema.template.json</code></td><td>输出 schema 骨架（required 键+类型），强制结构化</td></tr>
+</tbody>
+</table>
+<p>开发者复制模板 → 填空 → 即得符合规范的 skill 骨架。（模板含 <code>{{占位符}}</code>，填充前非合法 YAML/JSON，属骨架常态。）</p>
+
+<h2>第四部分 · 端到端参考实现（reference/clarifying/）</h2>
+<p>以 clarifying 重设计为完整样例：<code>SKILL.md</code>（六节符合规范，缺项 checklist、required 必出、拒绝硬中断）+ <code>contract.yaml</code>（完整契约+强断言场景）+ <code>requirement-result.schema.json</code>（required 含 源系统）+ <code>README.md</code>（对照实测缺陷纠正表）。</p>
+<table>
+<thead><tr><th>实测缺陷</th><th>规范</th><th>参考实现纠正</th></tr></thead>
+<tbody>
+<tr><td>源系统键缺失</td><td>规范1</td><td>节5 required + schema 强制 + Step1 系统清单匹配 → 每次必出</td></tr>
+<tr><td>chat_feedback 待补项=[] 漏列</td><td>规范2</td><td>节3 Step2 checklist 逐项判定 → 不漏列</td></tr>
+<tr><td>字段保护说明措辞漂移</td><td>规范1</td><td>节5 明确为描述键（不精确断言）；加密由 AS400.加密字段 列表断言</td></tr>
+<tr><td>拒绝叙述但实际产出</td><td>规范5</td><td>节4 多源表硬中断，只返回错误码</td></tr>
+<tr><td>业务事实漂移</td><td>规范3</td><td>Step1 字段/加密/源系统用确定规则，LLM 限定编排措辞</td></tr>
+</tbody>
+</table>
+
+<h2>第五部分 · 设计→测试闭环工作流</h2>
+<pre><code>1. 写契约（contract.template）        ← 先规格后实现
+2. 设计 SKILL.md（SKILL.template）+ schema + scripts（确定性技术）
+3. 平台导入 skill → 自动生成用例（C-01~C-13）
+4. 导入真实场景（Excel）→ C-13 强断言
+5. 跑测试（chat 通道）→ 看 FAIL
+6. 按 FAIL 性质修设计：
+   - 源系统缺失 → 节5 required 键 + schema 强制
+   - 待补项漏列 → 节3 checklist 化
+   - 措辞漂移   → 区分硬事实/措辞（不修措辞）
+   - 拒绝叙述   → 节4 硬中断
+7. 重跑 → 迭代至强断言 PASS</code></pre>
+<div class="box warn"><b>闭环要点</b>：FAIL 是设计缺陷投影，按反模式清单（设计规范§11）定位修哪节。<b>修设计而非放宽断言</b>。</div>
+
+<h2>落地检查清单</h2>
+<ul class="check">
+<li>SKILL.md 六节齐全，每节符合写法规范？</li>
+<li>业务事实用规则/脚本确定化（技术1-2）？</li>
+<li>schema required 键强制（技术3）？</li>
+<li>few-shot 示例（技术4）？</li>
+<li>缺项 checklist（技术5）？</li>
+<li>拒绝硬中断（技术6）？</li>
+<li>契约完整 + scenarios？</li>
+<li>平台跑强断言 PASS（C-13 硬事实 + C-12 稳定性）？</li>
+</ul>
+
+<div class="box ok"><b>落地结论</b>：开发者复制模板填空 → 照写法规范写六节 → 用确定性技术保证业务事实 → 参考 clarifying 样例 → 平台跑强断言验收 → 按 FAIL 修设计。设计规范由此从「验收标准」成为「可照着做的开发指南」。</div>
+
+</div>
+</body>
+</html>

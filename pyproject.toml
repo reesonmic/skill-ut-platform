@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillut"
+version = "1.0.0"
+description = "WinNexO Skill 单元测试平台（CLI + Web + HTTP API）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=2.0",
+    "pyyaml>=5.4",
+    "openpyxl>=3.0",
+    "jsonschema>=4.0",
+]
+
+[project.scripts]
+skillut = "skillut.cli:main"
+
+[tool.setuptools]
+py-modules = ["harness", "render_report"]
+
+[tool.setuptools.packages.find]
+include = ["skillut*"]

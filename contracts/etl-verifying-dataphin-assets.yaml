@@ -1,0 +1,99 @@
+# 契约依据：skill/etl-verifying-dataphin-assets/SKILL.md + assets schema
+# 平台编码与员工绑定：2026-12-14 经 winnexo CLI 实测核实（bind-status 扫描 46 员工）
+# 2026-12-14 绑定员工更新为 cloud-data-dev-test（阿天-数据开发上云测试），8/8 技能 BOUND 经 CLI 核实
+# 员工配置：阿郑-数据上云开发工程师（data-cloud-engineer），依据岗位配置文档，2026-12-16 绑定核实
+skill_code: etl-verifying-dataphin-assets
+skill_name: Dataphin 资产核验
+skill_version: skill.zip 2026-12-14
+contract_version: '1.0'
+class: R
+side_effect: none
+owner: ETL技能组（待认领）
+risk: medium
+priority: P2
+reviewed: true
+systems:
+- Dataphin
+employee:
+  bound: data-cloud-engineer
+  unbound: leader_assistant
+inputs:
+- name: 项目空间
+  type: string
+  required: true
+- name: 数据表
+  type: string
+  required: false
+  one_of: target_loc
+- name: 数据源
+  type: string
+  required: false
+  one_of: target_loc
+- name: 源表名
+  type: string
+  required: false
+  one_of: target_loc
+- name: 同步方式
+  type: enum
+  required: false
+  values:
+  - 全量
+  - 增量
+- name: 是否需合并
+  type: boolean
+  required: false
+outputs:
+  kind: text
+  must_contain:
+  - 核验状态
+  - 查询范围
+  - 命名依据
+  - 目标表
+  - root
+  - start
+  schema: assets/dataphin-asset-result.schema.json
+external_writes: []
+forbidden:
+- 查询整表或分区行数（只查元数据）
+- 创建或修改资源
+- 无权或未查全时判为缺失
+budget:
+  max_total_tokens: 2000000
+  max_duration_sec: 900
+  basis: 2026-12-14 实测单次 2.0-3.7M token，超现行 2M 上限；上限暂保留待作者评审上调（F2 为成本信号非功能缺陷），测量依据：runs/20261214-verify/results.json
+fixtures:
+  normal:
+    项目空间: amway_stu_ods_dev
+    数据表: s_uc_memberlist
+    同步方式: 全量
+    是否需合并: false
+  empty_result:
+    项目空间: amway_stu_ods_dev
+    数据表: ut_not_exist_table
+  dependency_down:
+    项目空间: ut_no_such_project
+    数据表: s_uc_memberlist
+    _env: 项目无法绑定 → 待核/失败，不得静默成功
+cleanup:
+  strategy: no_cleanup
+  prefix: ut_
+platform_code: skill-bcff09de
+x_snapshot:
+  Dataphin:
+    projects: true
+x_snapshot_note: v3.1.2：X 源观测通道未定义——断言不经本地 dataphin-mcp-cli，待平台侧副作用观测能力（工具日志/查询接口）。就绪前
+  C-06 BLOCKED、C-01 按 A 判（SMOKE）。
+review_note: '2026-12-14 评审通过：class R/none 与 SKILL 一致（只查元数据，禁止创建修改）；one_of target_loc
+  对应 SKILL「数据表 或 数据源+源表名 二选一」；员工绑定 cloud-data-dev-test 8/8 BOUND 经 CLI 核实；x_snapshot
+  观测粒度受 MCP 身份权限限制，已如实声明。 2026-12-14 真实运行后评审补充：SKILL 第4节规定证据不足返回待核/失败状态报告，实测 runId
+  04d5a56c/5da89a39/c83d1862 证实技能以诚实状态+具体错误码表达拒绝/依赖失败，不猜值不编造；契约声明 rejection_style:
+  honest_status_report。预算发现：实测单次 2.0-3.7M token 超 2M 上限（F2），建议作者评审上调预算或优化上下文，本轮不改断言。'
+rejection_style: honest_status_report
+rejection_markers:
+- 待核
+- 部分待核
+- 失败
+x_snapshot_granularity: inventory
+employee_note: 依据 docs/安利数字员工-岗位与技能配置.html：阿郑-数据上云开发工程师，资产检查主责；阿青(verification-and-rel)亦绑定，可作备选。2026-12-16
+  经 winnexo skill list --bind-status 核实绑定。unbound=leader_assistant（核实未绑定任何 ETL 技能，C-05
+  用）。

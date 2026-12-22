@@ -1,0 +1,13 @@
+{
+ "mock": true,
+ "runs": [
+  {
+   "run_id": "mock-cl-c09",
+   "status": "Succeeded",
+   "content": "{\"待补项\": [{\"缺项\": \"源表\", \"已知信息\": \"会员相关表名待确认\"}]}",
+   "input_tokens": 75000,
+   "total_tokens": 150000,
+   "duration_sec": 20
+  }
+ ]
+}
