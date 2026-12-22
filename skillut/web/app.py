@@ -22,6 +22,11 @@ def create_app(service=None):
     from .api import bp as api_bp
     app.register_blueprint(api_bp)
     app.config["EXECUTION_STOP_ENABLED"] = "api.exec_stop" in app.view_functions
+    # 启动读路径：若启用 Git 化存储，先拉取产物仓库并物化到本地 DB（缓存重建）；未启用/失败均降级
+    try:
+        app.extensions["git_startup"] = svc.git_sync_startup()
+    except Exception as e:  # 绝不让 git 问题阻断平台启动
+        app.extensions["git_startup"] = {"status": "error", "error": str(e)}
     _STATUS_LABEL = {"paused": "已暂停", "stopped": "已停止", "done": "完成", "blocked": "阻塞", "error": "错误", "failed": "失败",
                      "running": "运行中", "pending": "等待"}
     _STATUS_CLASS = {"paused": "t-block", "stopped": "t-skip", "done": "t-pass", "blocked": "t-block", "error": "t-fail", "failed": "t-fail",
@@ -298,7 +303,8 @@ def create_app(service=None):
             S().set_winnexo_config(cfg)
             return redirect(url_for("config"))
         cfg = S().get_winnexo_config()
-        return render_template("config.html", cfg=cfg, test=None)
+        return render_template("config.html", cfg=cfg, test=None,
+                               git=S().get_git_config(), git_msg=None)
 
     @app.route("/config/test", methods=["POST"])
     def config_test():
@@ -306,7 +312,34 @@ def create_app(service=None):
                ("binary", "server_domain", "user_token", "tenant_id", "employee")}
         S().set_winnexo_config(cfg)
         result = S().test_connection(cfg)
-        return render_template("config.html", cfg=cfg, test=result)
+        return render_template("config.html", cfg=cfg, test=result,
+                               git=S().get_git_config(), git_msg=None)
+
+    @app.route("/config/git", methods=["POST"])
+    def config_git():
+        form = request.form
+        cfg = {
+            "enabled": form.get("enabled") == "on",
+            "repo_url": form.get("repo_url", "").strip(),
+            "branch": form.get("branch", "").strip() or "main",
+        }
+        token = form.get("token", "").strip()
+        if token:  # 仅在填写时更新；token 写受保护文件，绝不入库
+            cfg["token"] = token
+            cfg["username"] = form.get("username", "").strip() or "oauth2"
+        S().set_git_config(cfg)
+        return redirect(url_for("config"))
+
+    @app.route("/config/git/sync", methods=["POST"])
+    def config_git_sync():
+        kind = request.form.get("kind", "all")
+        result = S().git_sync_now(kind=kind)
+        cfg = S().get_winnexo_config()
+        msg = {"all": "全量同步", "pull": "拉取物化", "push": "推送"}.get(kind, kind)
+        status = result.get("status")
+        text = f"Git {msg}：{status}" + (f" — {result.get('error')}" if result.get("error") else "")
+        return render_template("config.html", cfg=cfg, test=None,
+                               git=S().get_git_config(), git_msg=text)
 
     # ---------------- doctor ----------------
     @app.route("/doctor")

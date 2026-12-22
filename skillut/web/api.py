@@ -243,6 +243,30 @@ def config_test():
     return jsonify({"result": _svc().test_connection(cfg)})
 
 
+# ---------------- git 化存储（仓库地址/token 运行态可配置） ----------------
+@bp.route("/gitstore/config", methods=["GET"])
+def gitstore_config_get():
+    return jsonify({"config": _svc().get_git_config()})
+
+
+@bp.route("/gitstore/config", methods=["POST"])
+def gitstore_config_set():
+    cfg = _body().get("config") or {}
+    return jsonify({"config": _svc().set_git_config(cfg)})
+
+
+@bp.route("/gitstore/status", methods=["GET"])
+def gitstore_status():
+    return jsonify({"status": _svc().gitstore.sync_status()})
+
+
+@bp.route("/gitstore/sync", methods=["POST"])
+def gitstore_sync():
+    b = _body()
+    return jsonify({"result": _svc().git_sync_now(
+        kind=b.get("kind", "all"), skill_id=b.get("skill_id"), exec_id=b.get("exec_id"))})
+
+
 @bp.route("/doctor", methods=["GET"])
 def doctor_get():
     dpath = os.path.join(os.path.dirname(_svc().store.db_path), "doctor.json")

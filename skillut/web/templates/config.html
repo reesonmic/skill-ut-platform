@@ -34,6 +34,50 @@
 </div>
 
 <div class="card">
+  <h2 style="margin-top:0">Git 化存储（产物仓库）</h2>
+  <p class="muted">
+    启用后，上传的 skill 包、测试用例、测试报告以 <b>独立 Git 仓库为唯一权威存储</b>；本地 SQLite 降为运行态缓存，
+    启动时自动拉取重建，业务终态自动提交推送。仓库地址与 token 均在此配置。
+    <b>token 只写入本机受保护文件 <code>~/.skillut/git_credentials.json</code>，绝不入库、不入产物仓库、不进日志。</b>
+  </p>
+
+  {% if git_msg %}
+  <div class="card" style="border-left:4px solid #1F4E79"><b>{{ git_msg }}</b></div>
+  {% endif %}
+
+  <div class="card" style="background:#f7f9fc">
+    <b>当前状态：</b>
+    <span class="tag {% if git.enabled %}t-pass{% else %}t-skip{% endif %}">{{ '已启用' if git.enabled else '未启用' }}</span>
+    仓库 <code>{{ git.status.repo_url or '(未配置)' }}</code> ·
+    分支 <code>{{ git.branch }}</code> ·
+    认证 <code>{{ git.auth }}</code> ·
+    token <span class="tag {% if git.token_set %}t-pass{% else %}t-skip{% endif %}">{{ '已配置' if git.token_set else '未配置' }}</span>
+    <br><span class="muted">最近推送：{{ git.status.last_push_at or '—' }} · 待推送：{{ git.status.pending or 0 }}
+    {% if git.status.last_error %} · <span style="color:#b91c1c">最近错误：{{ git.status.last_error }}</span>{% endif %}</span>
+  </div>
+
+  <form method="post" action="{{ url_for('config_git') }}">
+    <label><input type="checkbox" name="enabled" {% if git.enabled %}checked{% endif %} style="width:auto"> 启用 Git 化存储</label>
+    <label>产物仓库地址（HTTPS 或 SSH）</label>
+    <input name="repo_url" value="{{ git.repo_url }}" placeholder="https://github.com/<owner>/<repo>.git 或 git@github.com:<owner>/<repo>.git">
+    <label>分支</label>
+    <input name="branch" value="{{ git.branch }}" placeholder="main">
+    <label>Token（HTTPS 认证用；SSH 留空。留空则不修改已保存的 token）</label>
+    <input name="token" type="password" value="" placeholder="ghp_... / glpat-...（仅写入本机受保护文件）">
+    <label>Token 用户名（默认 oauth2）</label>
+    <input name="username" value="" placeholder="oauth2">
+    <p>
+      <button class="btn" type="submit">保存 Git 配置</button>
+    </p>
+  </form>
+
+  <form method="post" action="{{ url_for('config_git_sync') }}" style="margin-top:8px">
+    <button class="btn btn-gray" type="submit" name="kind" value="pull">拉取并物化到本地</button>
+    <button class="btn btn-gray" type="submit" name="kind" value="all">全量导出并推送</button>
+  </form>
+</div>
+
+<div class="card">
   <h2 style="margin-top:0">说明</h2>
   <ul class="muted">
     <li>二进制路径：自检显示「找不到 winnexo」时，填完整安装路径（本机已装于 <code>C:\Program Files\winnexo\winnexo.exe</code>）。</li>

@@ -304,6 +304,49 @@ class Store:
         return self._query("SELECT id,skill_id,status,mode,started_at,finished_at,token_total,"
                            "duration_total,error FROM executions ORDER BY id DESC LIMIT ?", (limit,))
 
+    def restore_execution(self, exec_id, skill_id, cbase=None, eid_dir=None, meta=None):
+        """从产物仓库文件恢复一条执行记录（保留原 exec_id），供 gitstore.materialize 重建缓存。"""
+        meta = meta or {}
+        results_json = report_html = None
+        logs = []
+        if cbase and eid_dir:
+            d = os.path.join(cbase, eid_dir)
+            rj = os.path.join(d, "results.json")
+            if os.path.isfile(rj):
+                with open(rj, encoding="utf-8") as f:
+                    results_json = f.read()
+            rp = os.path.join(d, "report.html")
+            if os.path.isfile(rp):
+                with open(rp, encoding="utf-8") as f:
+                    report_html = f.read()
+            lg = os.path.join(d, "logs.txt")
+            if os.path.isfile(lg):
+                with open(lg, encoding="utf-8") as f:
+                    logs = f.read().splitlines()
+        metrics_json = json.dumps(meta.get("metrics"), ensure_ascii=False) if meta.get("metrics") is not None else None
+        gates_json = json.dumps(meta.get("gates"), ensure_ascii=False) if meta.get("gates") is not None else None
+        cf = meta.get("case_filter")
+        cf_json = json.dumps(cf, ensure_ascii=False) if cf is not None else None
+        cols = ("skill_id,status,mode,allow_write,case_filter_json,started_at,finished_at,results_json,"
+                "report_html,metrics_json,gates_json,token_total,duration_total,error")
+        vals = (skill_id, meta.get("status"), meta.get("mode"), int(meta.get("allow_write") or 0), cf_json,
+                meta.get("started_at"), meta.get("finished_at"), results_json, report_html, metrics_json,
+                gates_json, meta.get("token_total"), meta.get("duration_total"), meta.get("error"))
+        if exec_id is None:
+            ph = ",".join("?" * len(vals))
+            exec_id = self._exec(f"INSERT INTO executions({cols}) VALUES({ph})", vals).lastrowid
+        else:
+            ph = ",".join("?" * (len(vals) + 1))
+            self._exec(f"INSERT OR REPLACE INTO executions(id,{cols}) VALUES({ph})", (exec_id, *vals))
+        if logs:
+            with self._lock:
+                self._conn.execute("DELETE FROM execution_logs WHERE exec_id=?", (exec_id,))
+                for i, line in enumerate(logs):
+                    self._conn.execute("INSERT INTO execution_logs(exec_id,seq,line) VALUES(?,?,?)",
+                                       (exec_id, i, line))
+                self._conn.commit()
+        return 1
+
     # ---------------- execution logs（持久化实时日志，重启不丢） ----------------
     def append_log(self, exec_id, line):
         if exec_id is None:
