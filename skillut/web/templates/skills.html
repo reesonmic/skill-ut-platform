@@ -2,12 +2,17 @@
 {% block title %}技能管理{% endblock %}
 {% block content %}
 <h1>技能管理</h1>
+{% if imported %}
+<div class="card" style="border-left:4px solid #1e7e34">
+  <b>导入成功：</b>本次从压缩包解析并导入了 <b>{{ imported }}</b> 个技能。
+</div>
+{% endif %}
 <div class="card">
   <h2 style="margin-top:0">导入待测技能</h2>
   <form method="post" action="{{ url_for('skills_upload') }}" enctype="multipart/form-data">
-    <label>本地 skill 包路径（目录或 zip）</label>
+    <label>本地 skill 包路径（目录或 zip，支持含多个技能的包）</label>
     <input name="path" placeholder="如 skills/etl-clarifying-requirements 或 skill.zip">
-    <label>或上传 skill 包（zip）</label>
+    <label>或上传 skill 包（zip，支持单技能或多技能包）</label>
     <input type="file" name="file" accept=".zip">
     <p><button class="btn" type="submit">导入并解析</button></p>
   </form>

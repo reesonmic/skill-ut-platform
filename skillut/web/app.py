@@ -59,7 +59,8 @@ def create_app(service=None):
     # ---------------- 技能 ----------------
     @app.route("/skills")
     def skills():
-        return render_template("skills.html", skills=S().list_skills())
+        return render_template("skills.html", skills=S().list_skills(),
+                               imported=request.args.get("imported", type=int))
 
     @app.route("/skills/upload", methods=["POST"])
     def skills_upload():
@@ -72,8 +73,13 @@ def create_app(service=None):
             path = dest
         if not path or not os.path.exists(path):
             abort(400, "需提供有效的 skill 包路径或上传文件")
-        sid = S().import_skill(path)
-        return redirect(url_for("skill_detail", skill_id=sid))
+        try:
+            sids = S().import_package(path)  # 支持单技能与多技能包（zip/目录）
+        except Exception as e:
+            abort(400, f"导入失败：{e}")
+        if len(sids) == 1:
+            return redirect(url_for("skill_detail", skill_id=sids[0]))
+        return redirect(url_for("skills", imported=len(sids)))
 
     @app.route("/skills/<int:skill_id>")
     def skill_detail(skill_id):

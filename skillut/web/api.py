@@ -48,8 +48,12 @@ def skill_import():
     path = (_body().get("path") or "").strip()
     if not path or not os.path.exists(path):
         return _err("需提供有效的 skill 包路径 path")
-    sid = _svc().import_skill(path)
-    return jsonify({"skill_id": sid})
+    try:
+        sids = _svc().import_package(path)  # 支持单技能与多技能包
+    except Exception as e:
+        return _err(f"导入失败：{e}")
+    return jsonify({"skill_ids": sids, "count": len(sids),
+                    "skill_id": sids[0] if len(sids) == 1 else None})
 
 
 @bp.route("/skills/<int:skill_id>", methods=["DELETE"])

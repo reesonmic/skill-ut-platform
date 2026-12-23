@@ -6,8 +6,11 @@ skill 导入/用例管理/执行编排/报告。执行复用 harness 引擎，DB
 """
 import json
 import os
+import re
+import shutil
 import tempfile
 import time
+import zipfile
 
 import yaml
 
@@ -92,10 +95,61 @@ class Service:
                 contract = self._draft_contract(parsed)
             if existing:
                 # sync_cases 会删除并重建所有行，重导不应改变用例 ID 或恢复已移除的用例。
-                return self.store.upsert_skill(contract, package_path=path)
+                sid = self.store.upsert_skill(contract, package_path=path)
+                self._git_publish(self.gitstore.publish_skill, self.store, sid,
+                                  package_src=path if path and os.path.exists(path) else None)
+                return sid
         sid = self.store.upsert_skill(contract, package_path=path)
         self.sync_cases(sid)
+        self._git_publish(self.gitstore.publish_skill, self.store, sid,
+                          package_src=path if path and os.path.exists(path) else None)
         return sid
+
+    def import_package(self, path):
+        """导入单技能或多技能包（目录或 zip）。
+
+        zip 会解压到 SKILLS_DIR 下持久保存（保证 package_path 长期有效、可被 git 导出）；
+        随后逐个发现含 SKILL.md 的技能目录并导入。单个技能解析失败不阻断其余技能。
+        返回导入成功的 [skill_id, ...]。
+        """
+        if not path or not os.path.exists(path):
+            raise FileNotFoundError(f"skill 包不存在: {path}")
+        roots = self._package_skill_dirs(path)
+        if not roots:
+            raise ValueError(f"包内未发现可解析的 skill（缺 SKILL.md）：{path}")
+        sids, errors = [], []
+        for r in roots:
+            try:
+                sids.append(self.import_skill(r))
+            except Exception as e:
+                errors.append(f"{os.path.basename(r)}: {e}")
+        if not sids:
+            raise ValueError("包内所有 skill 均解析失败：" + "；".join(errors))
+        return sids
+
+    def _package_skill_dirs(self, path):
+        """把包规范化为「单个 skill 目录」列表：zip 先解压，再自顶向下找含 SKILL.md 的目录。"""
+        work = path
+        if zipfile.is_zipfile(path):
+            stem = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.splitext(os.path.basename(path))[0]) or "skill"
+            work = os.path.join(SKILLS_DIR, stem)
+            if os.path.isdir(work):
+                shutil.rmtree(work, ignore_errors=True)
+            os.makedirs(work, exist_ok=True)
+            with zipfile.ZipFile(path) as z:
+                for member in z.namelist():
+                    parts = member.replace("\\", "/").split("/")
+                    if member.startswith(("/", "\\")) or ".." in parts:  # 防 zip-slip 越界
+                        continue
+                    z.extract(member, work)
+        found = []
+        for root, dirs, files in os.walk(work):
+            dirs[:] = [d for d in dirs if d not in ("__MACOSX", ".git") and not d.startswith(".")]
+            if "SKILL.md" in files:
+                found.append(root)
+                dirs[:] = []  # 已识别为技能根，不再深入其内部
+        found.sort()
+        return found
 
     @staticmethod
     def _placeholder_contract(contract):
@@ -207,6 +261,65 @@ class Service:
 
     def set_winnexo_config(self, cfg):
         self.store.set_setting("winnexo", cfg)
+
+    # ---------------- git 化存储配置（仓库地址/分支/启用入库；token 走受保护文件） ----------------
+    def get_git_config(self):
+        cfg = self.store.get_setting("gitstore", {}) or {}
+        st = self.gitstore.sync_status() if self.gitstore else {}
+        return {
+            "enabled": bool(cfg.get("enabled")),
+            "repo_url": cfg.get("repo_url", ""),
+            "branch": cfg.get("branch", "main"),
+            "token_set": bool(self.gitstore and self.gitstore.credential),
+            "auth": st.get("auth", "none"),
+            "status": st,
+        }
+
+    def set_git_config(self, cfg):
+        cur = self.store.get_setting("gitstore", {}) or {}
+        for k in ("enabled", "repo_url", "branch"):
+            if k in cfg:
+                cur[k] = cfg[k]
+        self.store.set_setting("gitstore", cur)
+        if "token" in cfg:  # token 绝不入库，只写 RUNTIME_HOME 下受保护文件
+            from .gitstore import save_credentials
+            save_credentials(RUNTIME_HOME, cfg.get("username"), cfg.get("token"))
+        self.gitstore = build_gitstore(self.store, RUNTIME_HOME)  # 重新装配使配置生效
+        return self.get_git_config()
+
+    def git_sync_now(self, kind="all", skill_id=None, exec_id=None):
+        """手动同步/失败重试。kind: pull|skill|execution|all。异常降级为 error，不抛。"""
+        gs = self.gitstore
+        if not gs or not gs.enabled:
+            return {"status": "disabled"}
+        try:
+            gs.ensure_repo()
+            if kind == "pull":
+                return {"status": "ok", **gs.materialize(self.store)}
+            if kind == "skill" and skill_id:
+                return gs.publish_skill(self.store, skill_id)
+            if kind == "execution" and exec_id:
+                return gs.publish_execution(self.store, exec_id)
+            for s in self.store.list_skills():
+                pkg = s.get("package_path")
+                gs.export_skill(s, pkg if pkg and os.path.exists(pkg) else None)
+                gs.export_cases(s["code"], self.store.list_cases(s["id"]))
+            for e in self.store.list_executions(limit=100000):
+                ex = self.store.get_execution(e["id"])
+                sk = self.store.get_skill(e["skill_id"])
+                if ex and sk:
+                    gs.export_execution(sk["code"], ex, self.store.get_log_lines(e["id"]))
+            gs.rebuild_index(self.store)
+            return gs.commit_push("chore: 手动全量同步运行态产物")
+        except Exception as e:
+            return {"status": "error", "error": str(e)}
+
+    def test_git_connection(self):
+        """验证 git 仓库可达且 token（若有）有访问权限。返回 {ok, message}。"""
+        gs = self.gitstore
+        if not gs or not gs.configured:
+            return {"ok": False, "message": "Git 存储未配置（缺仓库地址或认证方式）"}
+        return gs.test_connection()
 
     def test_connection(self, cfg=None):
         from skillut.runner import CliRunner, load_profile
