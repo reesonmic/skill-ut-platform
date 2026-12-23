@@ -21,6 +21,7 @@ from skillut.inputs import build_payload
 from skillut.runner import build_runner, clean_error
 from .resume import CheckpointRunner, Paused, new_checkpoint, plan_resume
 from .store import Store, _now
+from .gitstore import build_gitstore
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # 代码态/运行态分离：代码与资产在 ROOT（开发态，可分发）；运行态（DB/上传/结果）落 RUNTIME_HOME，
@@ -57,6 +58,9 @@ class Service:
         from skillut import set_log_sink, set_result_sink
         set_log_sink(lambda exec_id, line: self.store.append_log(exec_id, line))
         set_result_sink(self._persist_partial)
+        # Git 化存储：仓库地址/token 运行态可配置（env / DB settings / 受保护文件）。
+        # 未配置则 enabled=False，全链路降级为纯本地，行为与改造前一致。
+        self.gitstore = build_gitstore(self.store, RUNTIME_HOME)
 
     def _persist_partial(self, exec_id, cases):
         self._annotate_chat_urls(cases)
