@@ -62,6 +62,28 @@ class Service:
         # 未配置则 enabled=False，全链路降级为纯本地，行为与改造前一致。
         self.gitstore = build_gitstore(self.store, RUNTIME_HOME)
 
+    def git_sync_startup(self):
+        """启动读路径：拉取产物仓库并物化到本地 DB（缓存重建）。未启用/失败均降级不抛。"""
+        gs = self.gitstore
+        if not gs or not gs.enabled:
+            return {"status": "disabled"}
+        try:
+            gs.ensure_repo()
+            stat = gs.materialize(self.store)
+            return {"status": "ok", **stat}
+        except Exception as e:
+            return {"status": "error", "error": str(e)}
+
+    def _git_publish(self, fn, *args, **kwargs):
+        """终态写路径：调用 gitstore.publish_*，任何异常都吞掉并降级，绝不影响主业务。"""
+        gs = self.gitstore
+        if not gs or not gs.enabled:
+            return None
+        try:
+            return fn(*args, **kwargs)
+        except Exception:
+            return None
+
     def _persist_partial(self, exec_id, cases):
         self._annotate_chat_urls(cases)
         token_total = sum((c.get("facts") or {}).get("totalTokens") or 0 for c in cases)
@@ -193,12 +215,19 @@ class Service:
         return self.store.get_skill(skill_id, code)
 
     def delete_skill(self, skill_id):
+        skill = self.store.get_skill(skill_id)
+        code = skill["code"] if skill else None
         self.store.delete_skill(skill_id)
+        if code:
+            self._git_publish(self.gitstore.publish_delete_skill, self.store, code)
 
     def update_contract(self, skill_id, contract):
         skill = self.store.get_skill(skill_id)
         self.store.upsert_skill(contract, package_path=skill.get("package_path"))
         self.sync_cases(skill_id)
+        pkg = skill.get("package_path")
+        self._git_publish(self.gitstore.publish_skill, self.store, skill_id,
+                          package_src=pkg if pkg and os.path.exists(pkg) else None)
 
     # ---------------- cases ----------------
     def sync_cases(self, skill_id):
@@ -234,10 +263,17 @@ class Service:
         return self.store.add_case(skill_id, case)
 
     def update_case(self, case_id, fields):
+        c = self.store.get_case(case_id)
         self.store.update_case(case_id, fields)
+        if c and c.get("skill_id"):
+            self._git_publish(self.gitstore.publish_cases, self.store, c["skill_id"])
 
     def delete_case(self, case_id):
+        c = self.store.get_case(case_id)
+        skill_id = c.get("skill_id") if c else None
         self.store.delete_case(case_id)
+        if skill_id:
+            self._git_publish(self.gitstore.publish_cases, self.store, skill_id)
 
     def delete_cases(self, skill_id, case_ids):
         return self.store.delete_cases(skill_id, case_ids)
@@ -250,6 +286,7 @@ class Service:
             c.setdefault("sources", ["A"])
             c["origin"] = origin
             ids.append(self.store.add_case(skill_id, c))
+        self._git_publish(self.gitstore.publish_cases, self.store, skill_id)
         return ids
 
     # ---------------- winnexo 环境配置 ----------------
@@ -464,11 +501,14 @@ class Service:
                 exec_id, status=status, finished_at=_now(), results=cases,
                 metrics=entry["metrics"], gates=entry["gates"], report_html=report_html,
                 token_total=token_total, duration_total=duration_total, error=err_summary)
+            # 终态：把结果/报告/日志同步到产物仓库（执行期增量只落 DB，不碰 git）
+            self._git_publish(self.gitstore.publish_execution, self.store, exec_id)
         except Paused as e:
             progress(f"暂停执行：{e}")
             self.store.update_execution(exec_id, status="paused", error=str(e), finished_at=_now())
         except Exception as e:
             self.store.update_execution(exec_id, status="failed", finished_at=_now(), error=str(e))
+            self._git_publish(self.gitstore.publish_execution, self.store, exec_id)
             raise
         return exec_id
 

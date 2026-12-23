@@ -281,6 +281,53 @@ def cmd_exec(args):
     sys.exit(0 if e["status"] == "done" else 1)
 
 
+def cmd_gitstore(args):
+    """运行态 Git 化存储运维：status/config/pull/push/bootstrap（本地 Service）。"""
+    from skillut.core import Service
+    svc = Service()
+    a = args.action
+    if a == "status":
+        cfg = svc.get_git_config()
+        st = cfg.get("status", {})
+        print(f"启用: {cfg['enabled']}  仓库: {cfg['repo_url'] or '(未配置)'}  分支: {cfg['branch']}")
+        print(f"认证: {cfg['auth']}  token: {'已配置' if cfg['token_set'] else '未配置'}")
+        print(f"最近推送: {st.get('last_push_at') or '—'}  待推送: {st.get('pending', 0)}")
+        if st.get("last_error"):
+            print(f"最近错误: {st['last_error']}")
+        return
+    if a == "config":
+        cfg = {}
+        if args.repo is not None:
+            cfg["repo_url"] = args.repo
+        if args.branch is not None:
+            cfg["branch"] = args.branch
+        if args.enable:
+            cfg["enabled"] = True
+        if args.disable:
+            cfg["enabled"] = False
+        if args.token:
+            print("提示：命令行传 token 会留在 shell 历史，建议改用 env SKILLUT_GIT_TOKEN "
+                  "或 ~/.skillut/git_credentials.json", file=sys.stderr)
+            cfg["token"] = args.token
+            cfg["username"] = args.username
+        if not cfg:
+            print("无可更新项（--repo/--branch/--enable/--disable/--token）", file=sys.stderr)
+            sys.exit(2)
+        out = svc.set_git_config(cfg)
+        print(f"已更新 gitstore 配置：启用={out['enabled']} 仓库={out['repo_url']} 分支={out['branch']} "
+              f"认证={out['auth']}")
+        return
+    if a == "pull":
+        print("拉取产物仓库并物化到本地 DB …", flush=True)
+        r = svc.git_sync_now(kind="pull")
+    else:  # push / bootstrap 均为全量导出并推送
+        print("全量导出运行态产物并推送 …", flush=True)
+        r = svc.git_sync_now(kind="all")
+    print(json.dumps(r, ensure_ascii=False, indent=2))
+    if r.get("status") == "error":
+        sys.exit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(prog="skillut", description="Skill 单元测试平台")
     ap.add_argument("--server", default=os.environ.get("SKILLUT_SERVER"),
@@ -368,6 +415,16 @@ def main():
     p.add_argument("--allow-write", action="store_true")
     p.add_argument("--no-follow", action="store_true", help="只提交不跟随进度")
     p.set_defaults(func=cmd_exec)
+
+    p = sub.add_parser("gitstore", help="运行态 Git 化存储（status/config/pull/push/bootstrap）")
+    p.add_argument("action", choices=["status", "config", "pull", "push", "bootstrap"])
+    p.add_argument("--repo", help="产物仓库地址（HTTPS 或 SSH）")
+    p.add_argument("--branch", help="分支，默认 main")
+    p.add_argument("--enable", action="store_true", help="启用 Git 化存储")
+    p.add_argument("--disable", action="store_true", help="停用（回到纯本地）")
+    p.add_argument("--token", help="HTTPS token（不推荐命令行传，建议 env/文件）")
+    p.add_argument("--username", help="token 对应用户名，默认 oauth2")
+    p.set_defaults(func=cmd_gitstore)
 
     args = ap.parse_args()
     if getattr(args, "server", None):
