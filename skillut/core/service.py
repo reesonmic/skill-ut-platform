@@ -52,8 +52,11 @@ def _row_to_case(r):
 
 
 class Service:
-    def __init__(self, store=None):
-        self.store = store or Store(DB_PATH)
+    def __init__(self, store_or_db=None):
+        from skillut.models import db as _db
+        if store_or_db is None:
+            store_or_db = _db
+        self.store = store_or_db if isinstance(store_or_db, Store) else Store(store_or_db)
         os.makedirs(SKILLS_DIR, exist_ok=True)
         from skillut import set_log_sink, set_result_sink
         set_log_sink(lambda exec_id, line: self.store.append_log(exec_id, line))

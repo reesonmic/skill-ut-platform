@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Web 端：Flask 服务端渲染（非前后端分离），与 CLI 共用 service 层。"""
+"""Web 端：Flask 服务端渲染（非前后端分离），与 CLI 共用 service 层。
+PostgreSQL + 多用户认证版。
+"""
 import json
 import os
 
 from flask import Flask, redirect, render_template, request, url_for, jsonify, abort
+from flask_login import login_required
 
-from skillut.core import Service
+from skillut.core import Service, SKILLS_DIR
 from skillut.core.jobs import JobManager
+from skillut.models import db
+from .auth import auth_bp, login_manager
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -15,18 +20,32 @@ def create_app(service=None):
     app = Flask(__name__, template_folder=os.path.join(HERE, "templates"))
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
     app.config["TEMPLATES_AUTO_RELOAD"] = True
-    svc = service or Service()
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
+    app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+        "DATABASE_URL", "postgresql://skillut:skillut@localhost:5432/skillut")
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+    db.init_app(app)
+    login_manager.init_app(app)
+
+    svc = service or Service(db)
     jobs = JobManager(svc)
     app.extensions["svc"] = svc
     app.extensions["jobs"] = jobs
+
+    app.register_blueprint(auth_bp)
     from .api import bp as api_bp
     app.register_blueprint(api_bp)
     app.config["EXECUTION_STOP_ENABLED"] = "api.exec_stop" in app.view_functions
+
+    with app.app_context():
+        db.create_all()
     # 启动读路径：若启用 Git 化存储，先拉取产物仓库并物化到本地 DB（缓存重建）；未启用/失败均降级
     try:
         app.extensions["git_startup"] = svc.git_sync_startup()
-    except Exception as e:  # 绝不让 git 问题阻断平台启动
+    except Exception as e:
         app.extensions["git_startup"] = {"status": "error", "error": str(e)}
+
     _STATUS_LABEL = {"paused": "已暂停", "stopped": "已停止", "done": "完成", "blocked": "阻塞", "error": "错误", "failed": "失败",
                      "running": "运行中", "pending": "等待"}
     _STATUS_CLASS = {"paused": "t-block", "stopped": "t-skip", "done": "t-pass", "blocked": "t-block", "error": "t-fail", "failed": "t-fail",
@@ -53,6 +72,7 @@ def create_app(service=None):
 
     # ---------------- 仪表盘 ----------------
     @app.route("/")
+    @login_required
     def dashboard():
         skills = S().list_skills()
         execs = S().list_executions(limit=15)
@@ -63,23 +83,25 @@ def create_app(service=None):
 
     # ---------------- 技能 ----------------
     @app.route("/skills")
+    @login_required
     def skills():
         return render_template("skills.html", skills=S().list_skills(),
                                imported=request.args.get("imported", type=int))
 
     @app.route("/skills/upload", methods=["POST"])
+    @login_required
     def skills_upload():
         path = request.form.get("path", "").strip()
         f = request.files.get("file")
         if f and f.filename:
-            dest = os.path.join(S().store.db_path and os.path.dirname(S().store.db_path), "skills", f.filename)
+            dest = os.path.join(SKILLS_DIR, f.filename)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             f.save(dest)
             path = dest
         if not path or not os.path.exists(path):
             abort(400, "需提供有效的 skill 包路径或上传文件")
         try:
-            sids = S().import_package(path)  # 支持单技能与多技能包（zip/目录）
+            sids = S().import_package(path)
         except Exception as e:
             abort(400, f"导入失败：{e}")
         if len(sids) == 1:
@@ -87,6 +109,7 @@ def create_app(service=None):
         return redirect(url_for("skills", imported=len(sids)))
 
     @app.route("/skills/<int:skill_id>")
+    @login_required
     def skill_detail(skill_id):
         skill = S().get_skill(skill_id)
         if not skill:
@@ -97,11 +120,13 @@ def create_app(service=None):
                                contract=json.dumps(skill["contract"], ensure_ascii=False, indent=2))
 
     @app.route("/skills/<int:skill_id>/delete", methods=["POST"])
+    @login_required
     def skill_delete(skill_id):
         S().delete_skill(skill_id)
         return redirect(url_for("skills"))
 
     @app.route("/skills/<int:skill_id>/contract", methods=["POST"])
+    @login_required
     def skill_contract(skill_id):
         try:
             contract = json.loads(request.form.get("contract", "{}"))
@@ -112,6 +137,7 @@ def create_app(service=None):
 
     # ---------------- 用例 ----------------
     @app.route("/skills/<int:skill_id>/cases/upload", methods=["POST"])
+    @login_required
     def cases_upload(skill_id):
         origin = request.form.get("origin", "excel")
         cases = []
@@ -131,6 +157,7 @@ def create_app(service=None):
         return redirect(url_for("skill_detail", skill_id=skill_id))
 
     @app.route("/cases/<int:case_id>")
+    @login_required
     def case_detail(case_id):
         case = S().get_case(case_id)
         if not case:
@@ -142,6 +169,7 @@ def create_app(service=None):
                                expected=json.dumps(case.get("expected"), ensure_ascii=False, indent=2) if case.get("expected") else "")
 
     @app.route("/cases/<int:case_id>/edit", methods=["GET", "POST"])
+    @login_required
     def case_edit(case_id):
         case = S().get_case(case_id)
         if not case:
@@ -164,6 +192,7 @@ def create_app(service=None):
                                expected=json.dumps(case.get("expected"), ensure_ascii=False, indent=2) if case.get("expected") else "")
 
     @app.route("/cases/<int:case_id>/delete", methods=["POST"])
+    @login_required
     def case_delete(case_id):
         case = S().get_case(case_id)
         sid = case["skill_id"] if case else None
@@ -172,6 +201,7 @@ def create_app(service=None):
 
     # ---------------- 执行 ----------------
     @app.route("/run", methods=["GET"])
+    @login_required
     def run_page():
         skills = S().list_skills()
         preselect = request.args.get("skill", type=int)
@@ -179,6 +209,7 @@ def create_app(service=None):
         return render_template("run.html", skills=skills, preselect=preselect, cases=cases)
 
     @app.route("/run", methods=["POST"])
+    @login_required
     def run_submit():
         skill_id = request.form.get("skill_id", type=int)
         if not skill_id:
@@ -192,7 +223,7 @@ def create_app(service=None):
         allow_write = request.form.get("allow_write") == "on"
         execute = mode != "dry-run"
         doctor = None
-        dpath = os.path.join(os.path.dirname(S().store.db_path), "doctor.json")
+        dpath = os.path.join(SKILLS_DIR, "..", "doctor.json")
         if os.path.isfile(dpath):
             doctor = json.load(open(dpath, encoding="utf-8"))
         exec_id = jobs.submit(skill_id, case_filter=case_filter, mode=mode, allow_write=allow_write,
@@ -200,6 +231,7 @@ def create_app(service=None):
         return redirect(url_for("execution_detail", exec_id=exec_id))
 
     @app.route("/skills/<int:skill_id>/run", methods=["POST"])
+    @login_required
     def run(skill_id):
         case_keys = request.form.getlist("case_keys")
         case_filter = request.form.getlist("case_filter")
@@ -210,7 +242,7 @@ def create_app(service=None):
         allow_write = request.form.get("allow_write") == "on"
         execute = mode != "dry-run"
         doctor = None
-        dpath = os.path.join(os.path.dirname(S().store.db_path), "doctor.json")
+        dpath = os.path.join(SKILLS_DIR, "..", "doctor.json")
         if os.path.isfile(dpath):
             doctor = json.load(open(dpath, encoding="utf-8"))
         exec_id = jobs.submit(skill_id, case_filter=case_filter, mode=mode, allow_write=allow_write,
@@ -218,6 +250,7 @@ def create_app(service=None):
         return redirect(url_for("execution_detail", exec_id=exec_id))
 
     @app.route("/executions")
+    @login_required
     def executions():
         skill_id = request.args.get("skill", type=int)
         execs = S().list_executions(skill_id, limit=100)
@@ -228,6 +261,7 @@ def create_app(service=None):
         return render_template("executions.html", execs=execs, skill=skill, skill_id=skill_id)
 
     @app.route("/executions/<int:exec_id>")
+    @login_required
     def execution_detail(exec_id):
         e = S().get_execution(exec_id)
         if not e:
@@ -244,6 +278,7 @@ def create_app(service=None):
                                running=running, resume=resume, resume_error=resume_error)
 
     @app.route("/executions/<int:exec_id>/status")
+    @login_required
     def execution_status(exec_id):
         e = S().get_execution(exec_id)
         if not e:
@@ -252,6 +287,7 @@ def create_app(service=None):
                         "error": e.get("error")})
 
     @app.route("/executions/<int:exec_id>/log")
+    @login_required
     def execution_log(exec_id):
         e = S().get_execution(exec_id)
         if not e:
@@ -260,6 +296,7 @@ def create_app(service=None):
                         "lines": S().store.get_log_lines(exec_id)})
 
     @app.route("/executions/<int:exec_id>/cases")
+    @login_required
     def execution_cases(exec_id):
         data = S().case_progress(exec_id)
         if data is None:
@@ -269,6 +306,7 @@ def create_app(service=None):
         return jsonify(data)
 
     @app.route("/executions/<int:exec_id>/case")
+    @login_required
     def execution_case_detail(exec_id):
         e = S().get_execution(exec_id)
         if not e:
@@ -287,6 +325,7 @@ def create_app(service=None):
                                scenario_json=dump((case_def or {}).get("scenario")))
 
     @app.route("/executions/<int:exec_id>/report")
+    @login_required
     def execution_report(exec_id):
         html = S().get_report_html(exec_id)
         if not html:
@@ -295,13 +334,12 @@ def create_app(service=None):
             response = app.response_class(html, mimetype="text/html")
             response.headers.set("Content-Disposition", "attachment", filename=f"skill-report-{exec_id}.html")
             return response
-
-        # 预览时再加下载入口，兼容已保存的历史报告，下载文件保留原文。
         button = render_template("_report_download.html", exec_id=exec_id)
         return html.replace("<h1>", button + "<h1>", 1)
 
     # ---------------- WinNexO 环境配置 ----------------
     @app.route("/config", methods=["GET", "POST"])
+    @login_required
     def config():
         if request.method == "POST":
             cfg = {k: request.form.get(k, "").strip() for k in
@@ -313,6 +351,7 @@ def create_app(service=None):
                                git=S().get_git_config(), git_msg=None)
 
     @app.route("/config/test", methods=["POST"])
+    @login_required
     def config_test():
         cfg = {k: request.form.get(k, "").strip() for k in
                ("binary", "server_domain", "user_token", "tenant_id", "employee")}
@@ -322,6 +361,7 @@ def create_app(service=None):
                                git=S().get_git_config(), git_msg=None)
 
     @app.route("/config/git", methods=["POST"])
+    @login_required
     def config_git():
         form = request.form
         cfg = {
@@ -330,13 +370,14 @@ def create_app(service=None):
             "branch": form.get("branch", "").strip() or "main",
         }
         token = form.get("token", "").strip()
-        if token:  # 仅在填写时更新；token 写受保护文件，绝不入库
+        if token:
             cfg["token"] = token
             cfg["username"] = form.get("username", "").strip() or "oauth2"
         S().set_git_config(cfg)
         return redirect(url_for("config"))
 
     @app.route("/config/git/sync", methods=["POST"])
+    @login_required
     def config_git_sync():
         kind = request.form.get("kind", "all")
         result = S().git_sync_now(kind=kind)
@@ -349,12 +390,14 @@ def create_app(service=None):
 
     # ---------------- doctor ----------------
     @app.route("/doctor")
+    @login_required
     def doctor():
-        dpath = os.path.join(os.path.dirname(S().store.db_path), "doctor.json")
+        dpath = os.path.join(SKILLS_DIR, "..", "doctor.json")
         data = json.load(open(dpath, encoding="utf-8")) if os.path.isfile(dpath) else None
         return render_template("doctor.html", data=data)
 
     @app.route("/doctor/run", methods=["POST"])
+    @login_required
     def doctor_run():
         S().doctor()
         return redirect(url_for("doctor"))
@@ -392,17 +435,3 @@ def _parse_excel(data):
                 case[k] = v
         cases.append(case)
     return cases
-
-
-def serve(host, port):
-    from werkzeug.serving import make_server
-    app = create_app()
-    # 必须先绑定成功。重复启动时不能把原服务还在跑的执行标成中断。
-    with make_server(host, port, app, threaded=True) as server:
-        app.extensions["svc"].store.interrupt_stale_executions()
-        print(f"Web 工作台启动: http://{host}:{port}", flush=True)
-        server.serve_forever()
-
-
-if __name__ == "__main__":
-    serve("127.0.0.1", 8765)

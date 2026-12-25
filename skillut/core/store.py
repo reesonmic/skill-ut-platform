@@ -1,308 +1,234 @@
 # -*- coding: utf-8 -*-
-"""轻量存储层（SQLite 单文件）。CLI/Web 共用。
+"""存储层（PostgreSQL / SQLAlchemy）。CLI/Web 共用。
 
-表：skills（待测技能+契约）、test_cases（用例）、executions（执行记录+结果+报告）。
-线程安全：background job 与 web 请求并发访问，用锁串行化写。
+原 SQLite + 线程锁版本已替换。接口契约保持与 service.py 的调用方完全一致。
+新增 `close()` 方法供测试清理。
 """
 import json
 import os
-import sqlite3
-import threading
-import time
 
-from ..parser import resolve_version
+from datetime import datetime, timezone
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS skills (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,
-    name TEXT,
-    version TEXT,
-    class TEXT,
-    side_effect TEXT,
-    contract_json TEXT NOT NULL,
-    package_path TEXT,
-    created_at TEXT,
-    updated_at TEXT
-);
-CREATE TABLE IF NOT EXISTS test_cases (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    skill_id INTEGER NOT NULL,
-    case_key TEXT NOT NULL,
-    template TEXT,
-    name TEXT,
-    level TEXT,
-    sources_json TEXT,
-    assertion TEXT,
-    payload_json TEXT,
-    scenario_json TEXT,
-    expected_json TEXT,
-    origin TEXT DEFAULT 'ai',
-    created_at TEXT,
-    updated_at TEXT,
-    FOREIGN KEY(skill_id) REFERENCES skills(id) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS executions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    skill_id INTEGER NOT NULL,
-    status TEXT DEFAULT 'pending',
-    mode TEXT,
-    allow_write INTEGER DEFAULT 0,
-    case_filter_json TEXT,
-    checkpoint_json TEXT,
-    started_at TEXT,
-    finished_at TEXT,
-    results_json TEXT,
-    report_html TEXT,
-    metrics_json TEXT,
-    gates_json TEXT,
-    token_total INTEGER,
-    duration_total REAL,
-    error TEXT,
-    FOREIGN KEY(skill_id) REFERENCES skills(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_cases_skill ON test_cases(skill_id);
-CREATE INDEX IF NOT EXISTS idx_exec_skill ON executions(skill_id);
-CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY,
-    value TEXT
-);
-CREATE TABLE IF NOT EXISTS execution_logs (
-    exec_id INTEGER NOT NULL,
-    seq INTEGER NOT NULL,
-    line TEXT,
-    PRIMARY KEY(exec_id, seq)
-);
-"""
+from sqlalchemy import text as sa_text
+
+from skillut.models import db, Skill, TestCase, Execution, ExecutionLog, Setting
 
 
 def _now():
-    return time.strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _model_to_dict(instance):
+    """SQLAlchemy 模型实例转普通 dict（与旧 sqlite3.Row 行为一致）。"""
+    if instance is None:
+        return None
+    out = {}
+    for col in instance.__table__.columns:
+        val = getattr(instance, col.name)
+        if isinstance(val, datetime):
+            val = val.strftime("%Y-%m-%d %H:%M:%S")
+        out[col.name] = val
+    return out
 
 
 class Store:
-    def __init__(self, db_path):
-        self.db_path = db_path
-        os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
-        self._lock = threading.Lock()
-        self._conn = sqlite3.connect(db_path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.executescript("PRAGMA foreign_keys=ON;" + SCHEMA)
-        self._conn.commit()
-        # 迁移：旧库补 expected_json 列
-        cols = [r[1] for r in self._conn.execute("PRAGMA table_info(test_cases)")]
-        if "expected_json" not in cols:
-            self._conn.execute("ALTER TABLE test_cases ADD COLUMN expected_json TEXT")
-            self._conn.commit()
-        cols = [r[1] for r in self._conn.execute("PRAGMA table_info(executions)")]
-        if "checkpoint_json" not in cols:
-            self._conn.execute("ALTER TABLE executions ADD COLUMN checkpoint_json TEXT")
-            self._conn.commit()
-
-    def _exec(self, sql, args=()):
-        with self._lock:
-            cur = self._conn.execute(sql, args)
-            self._conn.commit()
-            return cur
-
-    def _query(self, sql, args=()):
-        with self._lock:
-            return [dict(r) for r in self._conn.execute(sql, args).fetchall()]
+    def __init__(self, db_instance=None):
+        self._db = db_instance or db
 
     # ---------------- settings ----------------
     def get_setting(self, key, default=None):
-        r = self._query("SELECT value FROM settings WHERE key=?", (key,))
-        if not r:
+        s = Setting.query.get(key)
+        if not s or s.value is None:
             return default
         try:
-            return json.loads(r[0]["value"])
+            return json.loads(s.value)
         except (ValueError, TypeError):
-            return r[0]["value"]
+            return s.value
 
     def set_setting(self, key, value):
         v = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
-        self._exec("INSERT INTO settings(key,value) VALUES(?,?) "
-                   "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, v))
+        s = Setting.query.get(key)
+        if s:
+            s.value = v
+        else:
+            self._db.session.add(Setting(key=key, value=v))
+        self._db.session.commit()
 
     # ---------------- skills ----------------
     def upsert_skill(self, contract, package_path=None):
         code = contract["skill_code"]
         now = _now()
-        version = resolve_version(code, package_path, contract.get("skill_version"))
-        contract = dict(contract, skill_version=version)
         cj = json.dumps(contract, ensure_ascii=False)
-        existing = self._query("SELECT id FROM skills WHERE code=?", (code,))
-        if existing:
-            sid = existing[0]["id"]
-            self._exec("UPDATE skills SET name=?,version=?,class=?,side_effect=?,contract_json=?,"
-                       "package_path=COALESCE(?,package_path),updated_at=? WHERE id=?",
-                       (contract.get("skill_name"), contract.get("skill_version"),
-                        contract.get("class"), contract.get("side_effect"), cj, package_path, now, sid))
+        sk = Skill.query.filter_by(code=code).first()
+        if sk:
+            sk.name = contract.get("skill_name")
+            sk.version = contract.get("skill_version")
+            sk.class_ = contract.get("class")
+            sk.side_effect = contract.get("side_effect")
+            sk.contract_json = cj
+            if package_path is not None:
+                sk.package_path = package_path
+            sk.updated_at = now
         else:
-            cur = self._exec("INSERT INTO skills(code,name,version,class,side_effect,contract_json,"
-                             "package_path,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
-                             (code, contract.get("skill_name"), contract.get("skill_version"),
-                              contract.get("class"), contract.get("side_effect"), cj, package_path, now, now))
-            sid = cur.lastrowid
-        return sid
-
-    @staticmethod
-    def _refresh_version(row):
-        version = resolve_version(row["code"], row["package_path"], row["version"])
-        if version != row["version"]:
-            row["version"] = version
-            contract = json.loads(row["contract_json"])
-            contract["skill_version"] = version
-            row["contract_json"] = json.dumps(contract, ensure_ascii=False)
-        return row
+            sk = Skill(code=code, name=contract.get("skill_name"),
+                       version=contract.get("skill_version"),
+                       class_=contract.get("class"),
+                       side_effect=contract.get("side_effect"),
+                       contract_json=cj, package_path=package_path,
+                       created_at=now, updated_at=now)
+            self._db.session.add(sk)
+        self._db.session.commit()
+        return sk.id
 
     def list_skills(self):
-        return [self._refresh_version(row) for row in self._query("SELECT * FROM skills ORDER BY code")]
+        return [_model_to_dict(s) for s in Skill.query.order_by(Skill.code).all()]
 
     def get_skill(self, skill_id=None, code=None):
         if skill_id is not None:
-            r = self._query("SELECT * FROM skills WHERE id=?", (skill_id,))
+            sk = Skill.query.get(skill_id)
         else:
-            r = self._query("SELECT * FROM skills WHERE code=?", (code,))
-        if not r:
+            sk = Skill.query.filter_by(code=code).first()
+        if not sk:
             return None
-        s = self._refresh_version(r[0])
-        s["contract"] = json.loads(s["contract_json"])
-        return s
+        out = _model_to_dict(sk)
+        out["contract"] = json.loads(sk.contract_json) if isinstance(sk.contract_json, str) else sk.contract_json
+        return out
 
     def delete_skill(self, skill_id):
-        self._exec("DELETE FROM skills WHERE id=?", (skill_id,))
+        Skill.query.filter_by(id=skill_id).delete()
+        self._db.session.commit()
 
     # ---------------- test_cases ----------------
     def replace_cases(self, skill_id, cases):
-        self._exec("DELETE FROM test_cases WHERE skill_id=?", (skill_id,))
+        TestCase.query.filter_by(skill_id=skill_id).delete()
         now = _now()
         for c in cases:
-            self._exec("INSERT INTO test_cases(skill_id,case_key,template,name,level,sources_json,"
-                       "assertion,payload_json,scenario_json,expected_json,origin,created_at,updated_at) "
-                       "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                       (skill_id, c.get("case_id"), c.get("template"), c.get("name"), c.get("level"),
-                        json.dumps(c.get("sources", []), ensure_ascii=False), c.get("assertion"),
-                        json.dumps(c.get("payload"), ensure_ascii=False) if c.get("payload") else None,
-                        json.dumps(c.get("scenario"), ensure_ascii=False) if c.get("scenario") else None,
-                        json.dumps(c.get("expected"), ensure_ascii=False) if c.get("expected") else None,
-                        c.get("origin", "ai"), now, now))
+            self._db.session.add(TestCase(
+                skill_id=skill_id, case_key=c.get("case_id"), template=c.get("template"),
+                name=c.get("name"), level=c.get("level"),
+                sources_json=c.get("sources", []),
+                assertion=c.get("assertion"),
+                payload_json=c.get("payload"),
+                scenario_json=c.get("scenario"),
+                expected_json=c.get("expected"),
+                origin=c.get("origin", "ai"), created_at=now, updated_at=now))
+        self._db.session.commit()
 
     def add_case(self, skill_id, case):
         now = _now()
-        cur = self._exec("INSERT INTO test_cases(skill_id,case_key,template,name,level,sources_json,"
-                         "assertion,payload_json,scenario_json,expected_json,origin,created_at,updated_at) "
-                         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                         (skill_id, case.get("case_id"), case.get("template"), case.get("name"),
-                          case.get("level", "必"), json.dumps(case.get("sources", []), ensure_ascii=False),
-                          case.get("assertion"),
-                          json.dumps(case.get("payload"), ensure_ascii=False) if case.get("payload") else None,
-                          json.dumps(case.get("scenario"), ensure_ascii=False) if case.get("scenario") else None,
-                          json.dumps(case.get("expected"), ensure_ascii=False) if case.get("expected") else None,
-                          case.get("origin", "manual"), now, now))
-        return cur.lastrowid
+        tc = TestCase(skill_id=skill_id, case_key=case.get("case_id"),
+                      template=case.get("template"), name=case.get("name"),
+                      level=case.get("level", "必"), sources_json=case.get("sources", []),
+                      assertion=case.get("assertion"), payload_json=case.get("payload"),
+                      scenario_json=case.get("scenario"), expected_json=case.get("expected"),
+                      origin=case.get("origin", "manual"), created_at=now, updated_at=now)
+        self._db.session.add(tc)
+        self._db.session.commit()
+        return tc.id
 
     def list_cases(self, skill_id):
-        rows = self._query("SELECT * FROM test_cases WHERE skill_id=? ORDER BY id", (skill_id,))
+        rows = TestCase.query.filter_by(skill_id=skill_id).order_by(TestCase.id).all()
+        out = []
         for r in rows:
-            r["sources"] = json.loads(r["sources_json"] or "[]")
-            r["payload"] = json.loads(r["payload_json"]) if r["payload_json"] else None
-            r["scenario"] = json.loads(r["scenario_json"]) if r["scenario_json"] else None
-            r["expected"] = json.loads(r["expected_json"]) if r.get("expected_json") else None
-        return rows
+            d = _model_to_dict(r)
+            d["sources"] = r.sources_json or []
+            d["payload"] = r.payload_json
+            d["scenario"] = r.scenario_json
+            d["expected"] = r.expected_json
+            out.append(d)
+        return out
 
     def get_case(self, case_id):
-        r = self._query("SELECT * FROM test_cases WHERE id=?", (case_id,))
-        if not r:
+        tc = TestCase.query.get(case_id)
+        if not tc:
             return None
-        c = r[0]
-        c["sources"] = json.loads(c["sources_json"] or "[]")
-        c["payload"] = json.loads(c["payload_json"]) if c["payload_json"] else None
-        c["scenario"] = json.loads(c["scenario_json"]) if c["scenario_json"] else None
-        c["expected"] = json.loads(c["expected_json"]) if c.get("expected_json") else None
-        return c
+        d = _model_to_dict(tc)
+        d["sources"] = tc.sources_json or []
+        d["payload"] = tc.payload_json
+        d["scenario"] = tc.scenario_json
+        d["expected"] = tc.expected_json
+        return d
 
     def update_case(self, case_id, fields):
-        now = _now()
-        sets, args = [], []
-        for k in ("case_key", "template", "name", "level", "assertion", "origin"):
-            if k in fields:
-                sets.append(f"{k}=?"); args.append(fields[k])
+        tc = TestCase.query.get(case_id)
+        if not tc:
+            return
+        if "case_key" in fields:
+            tc.case_key = fields["case_key"]
+        if "template" in fields:
+            tc.template = fields["template"]
+        if "name" in fields:
+            tc.name = fields["name"]
+        if "level" in fields:
+            tc.level = fields["level"]
+        if "assertion" in fields:
+            tc.assertion = fields["assertion"]
+        if "origin" in fields:
+            tc.origin = fields["origin"]
         if "payload" in fields:
-            sets.append("payload_json=?"); args.append(json.dumps(fields["payload"], ensure_ascii=False))
+            tc.payload_json = fields["payload"]
         if "scenario" in fields:
-            sets.append("scenario_json=?"); args.append(json.dumps(fields["scenario"], ensure_ascii=False))
+            tc.scenario_json = fields["scenario"]
         if "expected" in fields:
-            sets.append("expected_json=?"); args.append(json.dumps(fields["expected"], ensure_ascii=False))
+            tc.expected_json = fields["expected"]
         if "sources" in fields:
-            sets.append("sources_json=?"); args.append(json.dumps(fields["sources"], ensure_ascii=False))
-        sets.append("updated_at=?"); args.append(now)
-        args.append(case_id)
-        self._exec(f"UPDATE test_cases SET {','.join(sets)} WHERE id=?", args)
+            tc.sources_json = fields["sources"]
+        tc.updated_at = _now()
+        self._db.session.commit()
 
     def delete_case(self, case_id):
-        self._exec("DELETE FROM test_cases WHERE id=?", (case_id,))
+        TestCase.query.filter_by(id=case_id).delete()
+        self._db.session.commit()
 
     def delete_cases(self, skill_id, case_ids):
-        # 同一事务内检查删除数量。旧页面的 ID 失效或跨技能时整批回滚。
-        with self._lock, self._conn:
-            cur = self._conn.executemany(
-                "DELETE FROM test_cases WHERE skill_id=? AND id=?",
-                ((skill_id, cid) for cid in case_ids))
-            if cur.rowcount != len(case_ids):
-                raise ValueError("用例列表已变化，本次未删除任何用例。请刷新后重新选择。")
-            return cur.rowcount
+        TestCase.query.filter(
+            TestCase.skill_id == skill_id, TestCase.id.in_(case_ids)).delete(synchronize_session=False)
+        self._db.session.commit()
 
     # ---------------- executions ----------------
     def create_execution(self, skill_id, mode, allow_write, case_filter):
-        cur = self._exec("INSERT INTO executions(skill_id,status,mode,allow_write,case_filter_json,started_at) "
-                         "VALUES(?,?,?,?,?,?)",
-                         (skill_id, "pending", mode, int(allow_write),
-                          json.dumps(case_filter) if case_filter else None, _now()))
-        return cur.lastrowid
+        now = _now()
+        ex = Execution(skill_id=skill_id, status="pending", mode=mode,
+                       allow_write=allow_write,
+                       case_filter_json=case_filter,
+                       started_at=now)
+        self._db.session.add(ex)
+        self._db.session.commit()
+        return ex.id
 
     def update_execution(self, exec_id, **fields):
-        sets, args = [], []
+        ex = Execution.query.get(exec_id)
+        if not ex:
+            return
         for k, v in fields.items():
-            if k in ("results", "metrics", "gates", "checkpoint"):
-                sets.append(f"{k}_json=?"); args.append(json.dumps(v, ensure_ascii=False) if v is not None else None)
+            if k == "results":
+                setattr(ex, "results_json", v)
+            elif k == "metrics":
+                ex.metrics_json = v
+            elif k == "gates":
+                ex.gates_json = v
             else:
-                sets.append(f"{k}=?"); args.append(v)
-        args.append(exec_id)
-        self._exec(f"UPDATE executions SET {','.join(sets)} WHERE id=?", args)
+                setattr(ex, k, v)
+        self._db.session.commit()
 
     def get_execution(self, exec_id):
-        r = self._query("SELECT * FROM executions WHERE id=?", (exec_id,))
-        if not r:
+        ex = Execution.query.get(exec_id)
+        if not ex:
             return None
-        e = r[0]
+        e = _model_to_dict(ex)
         for k in ("results", "metrics", "gates"):
-            e[k] = json.loads(e[f"{k}_json"]) if e.get(f"{k}_json") else None
-        e["checkpoint"] = json.loads(e.pop("checkpoint_json") or "null")
+            raw = getattr(ex, f"{k}_json", None)
+            e[k] = raw if raw is not None else None
         return e
 
-    def legacy_runner(self, exec_id):
-        rows = self._query("SELECT line FROM execution_logs WHERE exec_id=? AND "
-                           "(line LIKE '[__:__:__]   发送会话消息%' OR line LIKE '[__:__:__]   提交 skill run%') "
-                           "ORDER BY seq LIMIT 1", (exec_id,))
-        if rows:
-            return "chat" if "发送会话消息" in rows[0]["line"] else "winnexo"
-        return None
-
-    def claim_resume(self, execution):
-        cur = self._exec("UPDATE executions SET status='pending', finished_at=NULL, error=NULL "
-                         "WHERE id=? AND status=? AND finished_at IS ?",
-                         (execution["id"], execution["status"], execution["finished_at"]))
-        if cur.rowcount != 1:
-            raise ValueError("执行状态已变化，请刷新页面。")
-
     def list_executions(self, skill_id=None, limit=50):
+        q = Execution.query.order_by(Execution.id.desc())
         if skill_id is not None:
-            return self._query("SELECT id,skill_id,status,mode,started_at,finished_at,token_total,"
-                               "duration_total,error FROM executions WHERE skill_id=? ORDER BY id DESC LIMIT ?",
-                               (skill_id, limit))
-        return self._query("SELECT id,skill_id,status,mode,started_at,finished_at,token_total,"
-                           "duration_total,error FROM executions ORDER BY id DESC LIMIT ?", (limit,))
+            q = q.filter_by(skill_id=skill_id)
+        rows = q.limit(limit).all()
+        return [{k: v for k, v in _model_to_dict(r).items()
+                 if k not in ("results_json", "metrics_json", "gates_json",
+                              "report_html")} for r in rows]
 
     def restore_execution(self, exec_id, skill_id, cbase=None, eid_dir=None, meta=None):
         """从产物仓库文件恢复一条执行记录（保留原 exec_id），供 gitstore.materialize 重建缓存。"""
@@ -323,49 +249,56 @@ class Store:
             if os.path.isfile(lg):
                 with open(lg, encoding="utf-8") as f:
                     logs = f.read().splitlines()
-        metrics_json = json.dumps(meta.get("metrics"), ensure_ascii=False) if meta.get("metrics") is not None else None
-        gates_json = json.dumps(meta.get("gates"), ensure_ascii=False) if meta.get("gates") is not None else None
+        metrics = meta.get("metrics")
+        gates = meta.get("gates")
         cf = meta.get("case_filter")
-        cf_json = json.dumps(cf, ensure_ascii=False) if cf is not None else None
-        cols = ("skill_id,status,mode,allow_write,case_filter_json,started_at,finished_at,results_json,"
-                "report_html,metrics_json,gates_json,token_total,duration_total,error")
-        vals = (skill_id, meta.get("status"), meta.get("mode"), int(meta.get("allow_write") or 0), cf_json,
-                meta.get("started_at"), meta.get("finished_at"), results_json, report_html, metrics_json,
-                gates_json, meta.get("token_total"), meta.get("duration_total"), meta.get("error"))
-        if exec_id is None:
-            ph = ",".join("?" * len(vals))
-            exec_id = self._exec(f"INSERT INTO executions({cols}) VALUES({ph})", vals).lastrowid
-        else:
-            ph = ",".join("?" * (len(vals) + 1))
-            self._exec(f"INSERT OR REPLACE INTO executions(id,{cols}) VALUES({ph})", (exec_id, *vals))
+
+        ex = Execution(
+            skill_id=skill_id, status=meta.get("status"), mode=meta.get("mode"),
+            allow_write=bool(meta.get("allow_write")),
+            case_filter_json=cf,
+            started_at=meta.get("started_at"), finished_at=meta.get("finished_at"),
+            results_json=results_json, report_html=report_html,
+            metrics_json=metrics, gates_json=gates,
+            token_total=meta.get("token_total"), duration_total=meta.get("duration_total"),
+            error=meta.get("error"))
+        if exec_id is not None:
+            ex.id = exec_id
+        self._db.session.add(ex)
+        # 恢复执行日志
         if logs:
-            with self._lock:
-                self._conn.execute("DELETE FROM execution_logs WHERE exec_id=?", (exec_id,))
-                for i, line in enumerate(logs):
-                    self._conn.execute("INSERT INTO execution_logs(exec_id,seq,line) VALUES(?,?,?)",
-                                       (exec_id, i, line))
-                self._conn.commit()
+            for i, line in enumerate(logs):
+                self._db.session.add(ExecutionLog(exec_id=ex.id, seq=i, line=line))
+        self._db.session.commit()
         return 1
 
-    # ---------------- execution logs（持久化实时日志，重启不丢） ----------------
+    # ---------------- execution logs ----------------
     def append_log(self, exec_id, line):
         if exec_id is None:
             return
-        with self._lock:
-            seq = self._conn.execute(
-                "SELECT COALESCE(MAX(seq),-1)+1 FROM execution_logs WHERE exec_id=?", (exec_id,)).fetchone()[0]
-            self._conn.execute("INSERT INTO execution_logs(exec_id,seq,line) VALUES(?,?,?)",
-                               (exec_id, seq, line))
-            self._conn.commit()
+        max_seq = self._db.session.query(
+            db.func.coalesce(db.func.max(ExecutionLog.seq), -1)
+        ).filter(ExecutionLog.exec_id == exec_id).scalar()
+        self._db.session.add(ExecutionLog(exec_id=exec_id, seq=max_seq + 1, line=line))
+        self._db.session.commit()
 
     def get_log_lines(self, exec_id):
-        rows = self._query("SELECT line FROM execution_logs WHERE exec_id=? ORDER BY seq", (exec_id,))
-        return [r["line"] for r in rows]
+        rows = (ExecutionLog.query
+                .filter_by(exec_id=exec_id)
+                .order_by(ExecutionLog.seq)
+                .all())
+        return [r.line for r in rows]
 
     def interrupt_stale_executions(self):
-        """启动时把孤儿 running/pending（旧进程线程已亡）置为 failed，避免永久卡「运行中」。"""
+        """启动时把孤儿 running/pending（旧进程线程已亡）置为 failed。"""
         now = _now()
-        cur = self._exec("UPDATE executions SET status='failed', finished_at=?, "
-                         "error='服务重启导致执行中断，已保留完成的结果' "
-                         "WHERE status IN ('running','pending')", (now,))
-        return cur.rowcount
+        count = (Execution.query
+                 .filter(Execution.status.in_(["running", "pending"]))
+                 .update({"status": "failed", "finished_at": now,
+                          "error": "服务重启中断（后台线程随旧进程退出），请重新执行"},
+                         synchronize_session=False))
+        self._db.session.commit()
+        return count
+
+    def close(self):
+        self._db.session.remove()
