@@ -416,6 +416,13 @@ def main():
     p.add_argument("--no-follow", action="store_true", help="只提交不跟随进度")
     p.set_defaults(func=cmd_exec)
 
+    p = sub.add_parser("user", help="用户管理（create）")
+    p.add_argument("action", choices=["create"])
+    p.add_argument("--username", required=True, help="用户名")
+    p.add_argument("--password", required=True, help="密码")
+    p.add_argument("--admin", action="store_true", help="设为管理员")
+    p.set_defaults(func=cmd_user)
+
     p = sub.add_parser("gitstore", help="运行态 Git 化存储（status/config/pull/push/bootstrap）")
     p.add_argument("action", choices=["status", "config", "pull", "push", "bootstrap"])
     p.add_argument("--repo", help="产物仓库地址（HTTPS 或 SSH）")

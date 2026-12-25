@@ -21,3 +21,6 @@ wx_*.json
 wx_*.txt
 _test*
 *.log
+
+# 环境变量（含密钥）
+.env
