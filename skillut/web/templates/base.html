@@ -54,6 +54,11 @@
   <a href="{{ url_for('executions') }}" class="{{ 'active' if nav_active=='executions' }}">执行记录</a>
   <a href="{{ url_for('config') }}" class="{{ 'active' if nav_active=='config' }}">环境配置</a>
   <a href="{{ url_for('doctor') }}" class="{{ 'active' if nav_active=='doctor' }}">环境自检</a>
+  <span style="flex:1"></span>
+  {% if current_user.is_authenticated %}
+    <span style="color:#cfe0f2;font-size:13px">{{ current_user.username }}</span>
+    <a href="{{ url_for('auth.logout') }}">退出</a>
+  {% endif %}
 </div>
 <div class="wrap">
 {% block breadcrumb %}{% endblock %}

@@ -8,6 +8,7 @@ import json
 import os
 
 from flask import Blueprint, current_app, jsonify, request
+from flask_login import login_required
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -30,11 +31,13 @@ def _body():
 
 # ---------------- skills ----------------
 @bp.route("/skills", methods=["GET"])
+@login_required
 def skills_list():
     return jsonify({"skills": _svc().list_skills()})
 
 
 @bp.route("/skills/<int:skill_id>", methods=["GET"])
+@login_required
 def skill_get(skill_id):
     s = _svc().get_skill(skill_id)
     if not s:
@@ -44,6 +47,7 @@ def skill_get(skill_id):
 
 
 @bp.route("/skills/import", methods=["POST"])
+@login_required
 def skill_import():
     path = (_body().get("path") or "").strip()
     if not path or not os.path.exists(path):
@@ -57,12 +61,14 @@ def skill_import():
 
 
 @bp.route("/skills/<int:skill_id>", methods=["DELETE"])
+@login_required
 def skill_delete(skill_id):
     _svc().delete_skill(skill_id)
     return jsonify({"ok": True})
 
 
 @bp.route("/skills/<int:skill_id>/contract", methods=["POST"])
+@login_required
 def skill_contract(skill_id):
     contract = _body().get("contract")
     if not isinstance(contract, dict):
@@ -73,11 +79,13 @@ def skill_contract(skill_id):
 
 # ---------------- cases ----------------
 @bp.route("/skills/<int:skill_id>/cases", methods=["GET"])
+@login_required
 def cases_list(skill_id):
     return jsonify({"cases": _svc().list_cases(skill_id)})
 
 
 @bp.delete("/skills/<int:skill_id>/cases")
+@login_required
 def cases_delete(skill_id):
     body = request.get_json(silent=True)
     ids = body.get("case_ids") if isinstance(body, dict) else None
@@ -93,6 +101,7 @@ def cases_delete(skill_id):
 
 
 @bp.route("/cases/<int:case_id>", methods=["GET"])
+@login_required
 def case_get(case_id):
     c = _svc().get_case(case_id)
     if not c:
@@ -101,6 +110,7 @@ def case_get(case_id):
 
 
 @bp.route("/skills/<int:skill_id>/cases", methods=["POST"])
+@login_required
 def cases_upload(skill_id):
     body = _body()
     cases = body.get("cases")
@@ -113,6 +123,7 @@ def cases_upload(skill_id):
 
 
 @bp.route("/cases/<int:case_id>", methods=["PUT"])
+@login_required
 def case_update(case_id):
     if not _svc().get_case(case_id):
         return _err("用例不存在", 404)
@@ -122,6 +133,7 @@ def case_update(case_id):
 
 
 @bp.route("/cases/<int:case_id>", methods=["DELETE"])
+@login_required
 def case_delete(case_id):
     _svc().delete_case(case_id)
     return jsonify({"ok": True})
@@ -129,6 +141,7 @@ def case_delete(case_id):
 
 # ---------------- executions ----------------
 @bp.route("/executions", methods=["POST"])
+@login_required
 def exec_start():
     body = _body()
     skill_id = body.get("skill_id")
@@ -152,12 +165,14 @@ def exec_start():
 
 
 @bp.route("/executions", methods=["GET"])
+@login_required
 def exec_list():
     skill_id = request.args.get("skill", type=int)
     return jsonify({"executions": _svc().list_executions(skill_id, limit=100)})
 
 
 @bp.route("/executions/<int:exec_id>", methods=["GET"])
+@login_required
 def exec_get(exec_id):
     e = _svc().get_execution(exec_id)
     if not e:
@@ -167,6 +182,7 @@ def exec_get(exec_id):
 
 
 @bp.post("/executions/<int:exec_id>/resume")
+@login_required
 def exec_resume(exec_id):
     body = request.get_json(silent=True)
     if not isinstance(body, dict) or body.get("confirm") is not True:
@@ -181,6 +197,7 @@ def exec_resume(exec_id):
 
 
 @bp.post("/executions/<int:exec_id>/stop")
+@login_required
 def exec_stop(exec_id):
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
@@ -194,6 +211,7 @@ def exec_stop(exec_id):
 
 
 @bp.route("/executions/<int:exec_id>/status", methods=["GET"])
+@login_required
 def exec_status(exec_id):
     e = _svc().get_execution(exec_id)
     if not e:
@@ -202,6 +220,7 @@ def exec_status(exec_id):
 
 
 @bp.route("/executions/<int:exec_id>/log", methods=["GET"])
+@login_required
 def exec_log(exec_id):
     e = _svc().get_execution(exec_id)
     if not e:
@@ -211,6 +230,7 @@ def exec_log(exec_id):
 
 
 @bp.route("/executions/<int:exec_id>/cases", methods=["GET"])
+@login_required
 def exec_cases(exec_id):
     data = _svc().case_progress(exec_id)
     if data is None:
@@ -221,6 +241,7 @@ def exec_cases(exec_id):
 
 
 @bp.route("/executions/<int:exec_id>/report", methods=["GET"])
+@login_required
 def exec_report(exec_id):
     html = _svc().get_report_html(exec_id)
     if not html:
@@ -230,11 +251,13 @@ def exec_report(exec_id):
 
 # ---------------- config / doctor ----------------
 @bp.route("/config", methods=["GET"])
+@login_required
 def config_get():
     return jsonify({"config": _svc().get_winnexo_config()})
 
 
 @bp.route("/config", methods=["POST"])
+@login_required
 def config_set():
     cfg = _body().get("config") or {}
     _svc().set_winnexo_config(cfg)
@@ -242,6 +265,7 @@ def config_set():
 
 
 @bp.route("/config/test", methods=["POST"])
+@login_required
 def config_test():
     cfg = _body().get("config") or _svc().get_winnexo_config()
     return jsonify({"result": _svc().test_connection(cfg)})
@@ -249,22 +273,26 @@ def config_test():
 
 # ---------------- git 化存储（仓库地址/token 运行态可配置） ----------------
 @bp.route("/gitstore/config", methods=["GET"])
+@login_required
 def gitstore_config_get():
     return jsonify({"config": _svc().get_git_config()})
 
 
 @bp.route("/gitstore/config", methods=["POST"])
+@login_required
 def gitstore_config_set():
     cfg = _body().get("config") or {}
     return jsonify({"config": _svc().set_git_config(cfg)})
 
 
 @bp.route("/gitstore/status", methods=["GET"])
+@login_required
 def gitstore_status():
     return jsonify({"status": _svc().gitstore.sync_status()})
 
 
 @bp.route("/gitstore/sync", methods=["POST"])
+@login_required
 def gitstore_sync():
     b = _body()
     return jsonify({"result": _svc().git_sync_now(
@@ -272,6 +300,7 @@ def gitstore_sync():
 
 
 @bp.route("/doctor", methods=["GET"])
+@login_required
 def doctor_get():
     dpath = os.path.join(os.path.dirname(_svc().store.db_path), "doctor.json")
     data = json.load(open(dpath, encoding="utf-8")) if os.path.isfile(dpath) else None
@@ -279,5 +308,6 @@ def doctor_get():
 
 
 @bp.route("/doctor/run", methods=["POST"])
+@login_required
 def doctor_run():
     return jsonify({"doctor": _svc().doctor()})
