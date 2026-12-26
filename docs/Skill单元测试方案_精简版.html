@@ -128,7 +128,7 @@
 
 <h2>9. 执行通道</h2>
 <ul>
-<li><b>chat（默认）</b>：SendAsyncChatMessage 异步会话，平台可见真会话；提示词「这是skill的单元测试，请使用【技能名】技能处理下面的请求：{参数}」；思考过程实时日志；failed 即报 + 瞬时重试 3 次。</li>
+<li><b>chat（默认）</b>：SendAsyncChatMessage 异步会话，平台可见真会话；提示词「这是skill的单元测试，请使用【技能名】技能处理下面的请求，如果需要读取空间资料，改成prismx vfs read &quot;winnexo://my_resources/数据上云工程师/&lt;文件名&gt;&quot;：{参数}」；思考过程实时日志；failed 即报 + 瞬时重试 3 次。</li>
 <li>winnexo（skill run）：直接执行，无聊天会话（可选）。</li>
 <li>mock：离线回放（夹具缺失如实 BLOCKED）。</li>
 <li><b>判定基于会话结果</b>（输出 JSON），非过程。</li>

@@ -1,0 +1,22 @@
+{% set contract = skill.contract %}
+<div class="card" style="border-left:4px solid #b45309">
+  <h2 style="margin-top:0">评审契约并重新执行 {{ review_keys|length }} 条用例</h2>
+  <p>本轮全部跳过，未发送请求。确认后将保存契约评审结果，并通过会话新建一次真实执行，保留本轮记录。</p>
+  <details>
+    <summary>查看写入范围、原选用例和完整契约</summary>
+    <ul>{% for w in contract.external_writes %}<li>{{ w.system }} · {{ w.object }} · {{ w.scope }}</li>{% endfor %}</ul>
+    <p>{{ review_keys|join('、') }}</p>
+    <pre style="max-height:320px;overflow:auto">{{ review_json }}</pre>
+  </details>
+  <form method="post" action="{{ url_for('review_run', exec_id=e.id) }}" onsubmit="this.querySelector('button').disabled=true">
+    <input type="hidden" name="token" value="{{ session.review_token }}">
+    <p>预算上限 {{ contract.budget.max_total_tokens }} tokens / {{ contract.budget.max_duration_sec }} 秒</p>
+    <label>预算依据
+      <input name="basis" required pattern=".*\S.*" placeholder="填写实际基线、预留余量或其他预算依据" value="{{ contract.budget.basis or '' }}">
+    </label>
+    <p><label><input type="checkbox" name="reviewed" required style="width:auto"> 我已评审该技能契约，确认预算和写入范围</label></p>
+    <p><label><input type="checkbox" name="allow_write" required style="width:auto"> 我已核对目标测试环境，授权本次真实写入（可能创建资源、运行 DDL）</label></p>
+    <button type="submit" class="btn">保存评审并执行 {{ review_keys|length }} 条用例</button>
+    <a href="{{ url_for('skill_detail', skill_id=skill.id) }}">返回技能详情</a>
+  </form>
+</div>

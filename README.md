@@ -88,16 +88,25 @@ skill_ut/
 ## 快速使用
 
 ### 1. 安装依赖
+
+在项目根目录使用 Python 3.10 或以上版本。macOS / Linux 示例：
+
 ```bash
-cd skill_ut
-python -m pip install -r requirements.txt   # flask pyyaml openpyxl jsonschema
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
 ### 2. 启动 Web
+
+本地 CLI 默认使用 `~/.skillut/data/skillut.db`，可通过 `SKILLUT_HOME` 更换数据目录。连接 PostgreSQL 时，请在创建用户和启动前设置相同的 `DATABASE_URL`。首次使用没有账户时，先创建管理员，按提示输入密码。
+
 ```bash
-python -m skillut serve --port 8765         # 或双击 启动Web.bat
+python -m skillut user create --username admin --admin
+./start_web.sh  # 或 python -m skillut serve --port 8765
 ```
-浏览器 http://127.0.0.1:8765 → **环境配置**填 winnexo 凭证（binary/server_domain/user_token/tenant_id）→ 测试连接 → 导入技能 → 勾选用例执行。
+
+访问 http://127.0.0.1:8765 登录，在**环境配置**填写 winnexo 凭证，再测试连接、导入技能并执行用例。
 
 ### 3. CLI / 远程驱动
 ```bash

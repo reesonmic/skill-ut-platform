@@ -15,7 +15,7 @@ from skillut.models import db, Skill, TestCase, Execution, ExecutionLog, Setting
 
 
 def _now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(timezone.utc)
 
 
 def _model_to_dict(instance):
@@ -23,8 +23,9 @@ def _model_to_dict(instance):
     if instance is None:
         return None
     out = {}
-    for col in instance.__table__.columns:
-        val = getattr(instance, col.name)
+    for attr in instance.__mapper__.column_attrs:
+        col = attr.columns[0]
+        val = getattr(instance, attr.key)
         if isinstance(val, datetime):
             val = val.strftime("%Y-%m-%d %H:%M:%S")
         out[col.name] = val

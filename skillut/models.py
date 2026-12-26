@@ -3,17 +3,19 @@
 
 from datetime import datetime, timezone
 
+from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.dialects.postgresql import JSONB
 
 db = SQLAlchemy()
+JSON_TYPE = db.JSON().with_variant(JSONB(), "postgresql")
 
 
 def _now():
     return datetime.now(timezone.utc)
 
 
-class User(db.Model):
+class User(UserMixin, db.Model):
     __tablename__ = "users"
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(64), unique=True, nullable=False)
@@ -30,7 +32,7 @@ class Skill(db.Model):
     version = db.Column(db.String(32))
     class_ = db.Column("class", db.String(8))
     side_effect = db.Column(db.String(32))
-    contract_json = db.Column(JSONB, nullable=False)
+    contract_json = db.Column(JSON_TYPE, nullable=False)
     package_path = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
@@ -44,11 +46,11 @@ class TestCase(db.Model):
     template = db.Column(db.String(16))
     name = db.Column(db.String(256))
     level = db.Column(db.String(8))
-    sources_json = db.Column(JSONB)
+    sources_json = db.Column(JSON_TYPE)
     assertion = db.Column(db.Text)
-    payload_json = db.Column(JSONB)
-    scenario_json = db.Column(JSONB)
-    expected_json = db.Column(JSONB)
+    payload_json = db.Column(JSON_TYPE)
+    scenario_json = db.Column(JSON_TYPE)
+    expected_json = db.Column(JSON_TYPE)
     origin = db.Column(db.String(16), default="ai")
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
@@ -63,13 +65,13 @@ class Execution(db.Model):
     status = db.Column(db.String(16), default="pending")
     mode = db.Column(db.String(16))
     allow_write = db.Column(db.Boolean, default=False)
-    case_filter_json = db.Column(JSONB)
+    case_filter_json = db.Column(JSON_TYPE)
     started_at = db.Column(db.DateTime)
     finished_at = db.Column(db.DateTime)
-    results_json = db.Column(JSONB)
+    results_json = db.Column(JSON_TYPE)
     report_html = db.Column(db.Text)
-    metrics_json = db.Column(JSONB)
-    gates_json = db.Column(JSONB)
+    metrics_json = db.Column(JSON_TYPE)
+    gates_json = db.Column(JSON_TYPE)
     token_total = db.Column(db.Integer)
     duration_total = db.Column(db.Float)
     error = db.Column(db.Text)

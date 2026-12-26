@@ -544,6 +544,14 @@ def execute_case(case, contract, adapters, runner, ctx):
                     else:
                         side_effects = _diff_all(before, after)
 
+    if runs and ctx.get("save_reply"):
+        try:
+            ctx["save_reply"]({"case_id": case["case_id"], "runIds": [x for x in run_ids if x]},
+                              runs[-1].get("content"))
+        except OSError as exc:
+            from skillut import progress
+            progress(f"实际回复保存失败：{exc}")
+
     # 平台行为防御（2026-12-14 实测）：Succeeded 但正文声明技能不可用 → 环境阻塞。
     # C-05 例外：会话层白名单拒绝正是越权用例的预期证据，在 A 谓词中处理。
     # C-00 例外：哨兵不可用由 C-00 分支判 ENV_BLOCKED/session_availability（可重提）。

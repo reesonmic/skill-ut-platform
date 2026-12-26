@@ -235,9 +235,14 @@ def judge_execute(case, contract, adapters, allow_write, runner, ctx=None):
         case["checks"] = [{"desc": "mock 专用契约", "ok": False, "note": "mock_only: true，禁止真实执行"}]
     elif not contract.get("reviewed", False) and not mock:
         case["verdict"] = "SKIP"
+        reason = "契约尚未评审，禁止真实执行"
+        if is_write and not allow_write:
+            reason += "；本次也未勾选写类授权"
+        case["blocked_reasons"] = [reason]
         case["checks"] = [{"desc": "契约已评审", "ok": False, "note": "reviewed: false，禁止真实执行"}]
     elif is_write and not allow_write:
         case["verdict"] = "SKIP"
+        case["blocked_reasons"] = ["未勾选写类授权（--allow-write）"]
         case["checks"] = [{"desc": "写类授权开关", "ok": False, "note": "未给 --allow-write"}]
     elif not mock and not case_source_ready(case, contract, adapters):
         case["verdict"] = "BLOCKED"

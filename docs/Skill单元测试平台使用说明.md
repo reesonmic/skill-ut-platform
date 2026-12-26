@@ -175,7 +175,7 @@ python -m skillut serve --host 127.0.0.1 --port 8765
 | mock | 回放 `fixtures/mock_runs/` 预置序列 | — | 离线演练（夹具缺失如实 BLOCKED，不编造） |
 
 **chat 通道细节**：
-- 消息提示词模板：`这是skill的单元测试，请使用【技能名】技能来处理下面的请求：{参数}`，强制 agent 调起指定技能。
+- 消息提示词模板：`这是skill的单元测试，请使用【技能名】技能处理下面的请求，如果需要读取空间资料，改成prismx vfs read "winnexo://my_resources/数据上云工程师/<文件名>"：{参数}`，强制 agent 调起指定技能。
 - 异步发送立即返回 sessionId（避开 CLI `--no-stream` 长技能 150s 网关 504）。
 - 轮询会话消息：增量打印思考/工具过程（`[会话过程]`），助手消息 `completed` 提取输出判定，`failed` 立即报错。
 - 瞬时连接故障（`All connection attempts failed` 等）自动重发重试 3 次；重试耗尽判 ENV_BLOCKED。

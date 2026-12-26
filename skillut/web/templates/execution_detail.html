@@ -40,7 +40,9 @@
 <div class="flash">{{ resume_error }}</div>
 {% endif %}
 
-{% if not resume and e.status in ('blocked','error','failed') %}
+{% if review_keys %}
+  {% include "_review_run.html" %}
+{% elif not resume and e.status in ('blocked','error','failed') %}
 {% set ns = namespace(real=0) %}
 {% for c in e.results or [] %}{% if c.verdict in ['PASS','FAIL','SMOKE'] %}{% set ns.real = ns.real + 1 %}{% endif %}{% endfor %}
 <div class="card" style="border-left:4px solid #b91c1c;background:#fdf2f2">

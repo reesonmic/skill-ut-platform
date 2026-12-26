@@ -4,7 +4,6 @@
 复用 Service 业务层与 JobManager（执行在平台进程后台跑）。服务端渲染页面与 API 并存。
 本地工具，暂不含鉴权（绑定 127.0.0.1）；对外暴露需另加认证。
 """
-import json
 import os
 
 from flask import Blueprint, current_app, jsonify, request
@@ -155,10 +154,7 @@ def exec_start():
     runner_kind = body.get("runner", "chat")
     allow_write = bool(body.get("allow_write"))
     execute = mode != "dry-run"
-    doctor = None
-    dpath = os.path.join(os.path.dirname(_svc().store.db_path), "doctor.json")
-    if os.path.isfile(dpath):
-        doctor = json.load(open(dpath, encoding="utf-8"))
+    doctor = _svc().load_doctor()
     exec_id = _jobs().submit(skill_id, case_filter=case_filter, mode=mode, allow_write=allow_write,
                              execute=execute, runner_kind=runner_kind, doctor=doctor, case_keys=case_keys)
     return jsonify({"exec_id": exec_id})
@@ -302,8 +298,7 @@ def gitstore_sync():
 @bp.route("/doctor", methods=["GET"])
 @login_required
 def doctor_get():
-    dpath = os.path.join(os.path.dirname(_svc().store.db_path), "doctor.json")
-    data = json.load(open(dpath, encoding="utf-8")) if os.path.isfile(dpath) else None
+    data = _svc().load_doctor()
     return jsonify({"doctor": data})
 
 

@@ -131,9 +131,34 @@ def cmd_doctor(args):
     run_doctor(args.out, skill_root=args.skill_root, git_repo=args.git_repo)
 
 
+def _cli_app():
+    from .core.service import DB_PATH
+    from .web.app import create_app
+
+    return create_app(database_uri=os.getenv("DATABASE_URL") or
+                      "sqlite:///" + os.path.abspath(DB_PATH))
+
+
 def cmd_serve(args):
-    from skillut.web.app import serve
-    serve(args.host, args.port)
+    _cli_app().run(host=args.host, port=args.port)
+
+
+def cmd_user(args):
+    from getpass import getpass
+    from werkzeug.security import generate_password_hash
+    from .models import User, db
+
+    username = args.username.strip()
+    password = args.password if args.password is not None else getpass("密码：")
+    if not username or not password:
+        raise SystemExit("用户名和密码不能为空")
+    with _cli_app().app_context():
+        if User.query.filter_by(username=username).first():
+            raise SystemExit("用户名已存在")
+        db.session.add(User(username=username, password_hash=generate_password_hash(password),
+                            is_admin=args.admin))
+        db.session.commit()
+    print(f"已创建用户 {username}")
 
 
 def cmd_migrate(args):
@@ -419,7 +444,7 @@ def main():
     p = sub.add_parser("user", help="用户管理（create）")
     p.add_argument("action", choices=["create"])
     p.add_argument("--username", required=True, help="用户名")
-    p.add_argument("--password", required=True, help="密码")
+    p.add_argument("--password", help="密码（省略时交互输入）")
     p.add_argument("--admin", action="store_true", help="设为管理员")
     p.set_defaults(func=cmd_user)
 

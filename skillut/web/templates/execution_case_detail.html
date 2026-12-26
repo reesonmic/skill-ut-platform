@@ -44,6 +44,26 @@
   </table>
 </div>
 
+<div class="card">
+  {% if reply %}<button type="button" id="copy-reply" class="btn btn-sm btn-gray" style="float:right">复制结果</button>{% endif %}
+  <h2 style="margin-top:0">实际返回结果</h2>
+  {% if reply %}
+  <p class="muted">{{ '最终回复' if full_reply else '历史摘录，未保存完整回复' }} · {{ reply|length }} 字符</p>
+  <pre id="case-reply" tabindex="0" style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6">{{ reply }}</pre>
+  <script>
+    document.getElementById('copy-reply').onclick = async function () {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('case-reply').textContent);
+        this.textContent = '已复制';
+      } catch {
+        this.textContent = '请手动选择并复制';
+      }
+    };
+  </script>
+  {% elif chat_urls %}<p class="muted">本地没有保存回复正文，可通过上方“查看会话”核对。</p>
+  {% else %}<p class="muted">本次没有返回正文。</p>{% endif %}
+</div>
+
 {% if result.checks %}
 <div class="card">
   <h2 style="margin-top:0">断言明细（{{ result.checks|length }}）</h2>
@@ -59,12 +79,6 @@
 </div>
 {% endif %}
 
-{% if result.content_excerpt %}
-<div class="card">
-  <h2 style="margin-top:0">实际结果（技能输出摘录）</h2>
-  <pre style="background:#1f2937;color:#e5e7eb;padding:14px;border-radius:5px;overflow-x:auto;font-size:12.5px;white-space:pre-wrap">{{ result.content_excerpt }}</pre>
-</div>
-{% endif %}
 {% endif %}
 
 {% if payload_json %}

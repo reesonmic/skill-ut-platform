@@ -21,6 +21,7 @@ from skillut.inputs import build_payload
 from skillut.runner import build_runner, clean_error
 from .resume import CheckpointRunner, Paused, new_checkpoint, plan_resume
 from .store import Store, _now
+from .case_output import save_reply
 from .gitstore import build_gitstore
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -381,6 +382,34 @@ class Service:
         return {"ok": False, "stage": "health", "message": clean_error(err or "健康检查失败")}
 
     # ---------------- execution ----------------
+    def review_cases(self, execution, skill):
+        """仅允许重新发起评审前整批跳过、且定义未变的写类用例。"""
+        if (not skill or execution["status"] != "blocked" or execution["mode"] != "execute"
+                or skill["class"] not in ("W", "C", "O") or skill["contract"].get("reviewed")
+                or skill["contract"].get("mock_only") or skill["updated_at"] > execution["started_at"]):
+            return []
+        results = execution.get("results") or []
+        if not results or any(c.get("verdict") != "SKIP" or c.get("runIds")
+                              or not any(check.get("desc") == "契约已评审" and check.get("ok") is False
+                                         for check in c.get("checks", [])) for c in results):
+            return []
+        keys = [c["case_id"] for c in results]
+        selected = set(keys)
+        rows = [r for r in self.list_cases(skill["id"]) if r["case_key"] in selected]
+        if (len(selected) != len(keys) or [r["case_key"] for r in rows] != keys
+                or any(r["updated_at"] > execution["started_at"] for r in rows)):
+            return []
+        return keys
+
+    def review_for_run(self, skill, basis):
+        contract = dict(skill["contract"], reviewed=True)
+        contract["budget"] = dict(contract.get("budget") or {}, basis=basis)
+        defects = harness.validate_contract(contract)
+        if defects:
+            raise ValueError("；".join(defects))
+        # 仅更新评审信息，不重新展开或替换原有用例。
+        self.store.upsert_skill(contract, package_path=skill.get("package_path"))
+
     def resume_plan(self, execution):
         return plan_resume(execution, self.store, _row_to_case)
 
@@ -444,7 +473,8 @@ class Service:
             skill_dirs[code] = pkg
         elif os.path.isdir(os.path.join(ROOT, "skills", code)):
             skill_dirs[code] = os.path.join(ROOT, "skills", code)
-        ctx = {"skill_dirs": skill_dirs, "skill_package": pkg}
+        ctx = {"skill_dirs": skill_dirs, "skill_package": pkg,
+               "save_reply": lambda case, content: save_reply(RUNS_DIR, exec_id, case, content)}
         try:
             from skillut import init_cases, progress, set_case_state, set_log_context
             set_log_context(exec_id)
@@ -567,6 +597,13 @@ class Service:
                 "chat_urls": [self._chat_url(x) for x in rids if x],
             })
         return {"status": e["status"], "cases": out}
+
+    def load_doctor(self):
+        try:
+            with open(os.path.join(DATA_DIR, "doctor.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return None
 
     def doctor(self):
         from skillut.doctor import run_doctor

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """后台执行任务管理（Web 长任务用）。线程跑 service.run_test，状态写 DB。"""
-import json
-from pathlib import Path
+from contextlib import nullcontext
 import threading
 
 from skillut import cancellation
@@ -9,7 +8,8 @@ from .store import _now
 
 
 class JobManager:
-    def __init__(self, service):
+    def __init__(self, service, app_context=nullcontext):
+        self._app_context = app_context
         self.service = service
         self._controls = {}
         self._resume_lock = threading.Lock()
@@ -32,8 +32,7 @@ class JobManager:
             plan = self.service.resume_plan(execution)
             if not plan:
                 raise ValueError("没有可继续的用例")
-            path = Path(self.service.store.db_path).with_name("doctor.json")
-            doctor = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+            doctor = self.service.load_doctor()
             self.service.store.claim_resume(execution)
             return self._start(exec_id, execution["skill_id"], resume_plan=plan,
                                runner_kind=plan.checkpoint["runner"], doctor=doctor)
@@ -49,9 +48,14 @@ class JobManager:
             from skillut import set_log_context
             set_log_context(exec_id)
             try:
-                self.service.run_test(skill_id, exec_id=exec_id, **options)
+                # 后台线程不继承请求线程的 Flask 上下文。
+                with self._app_context():
+                    self.service.run_test(skill_id, exec_id=exec_id, **options)
             except Exception as exc:
-                self.service.store.update_execution(exec_id, status="failed", finished_at=_now(), error=str(exc))
+                # 原数据库事务可能已经失败，使用新会话写回错误。
+                with self._app_context():
+                    self.service.store.update_execution(
+                        exec_id, status="failed", finished_at=_now(), error=str(exc))
             finally:
                 control.close()
                 self._controls.pop(exec_id, None)

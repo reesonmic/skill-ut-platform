@@ -4,24 +4,27 @@ PostgreSQL + 多用户认证版。
 """
 import json
 import os
+import secrets
 
-from flask import Flask, redirect, render_template, request, url_for, jsonify, abort
+from flask import Flask, redirect, render_template, request, url_for, jsonify, abort, session
 from flask_login import login_required
 
 from skillut.core import Service, SKILLS_DIR
 from skillut.core.jobs import JobManager
+from skillut.core.case_output import read_reply
+from skillut.core.service import RUNS_DIR
 from skillut.models import db
 from .auth import auth_bp, login_manager
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def create_app(service=None):
+def create_app(service=None, *, database_uri=None):
     app = Flask(__name__, template_folder=os.path.join(HERE, "templates"))
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
     app.config["TEMPLATES_AUTO_RELOAD"] = True
-    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
-    app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", secrets.token_hex(32) if database_uri else "dev-secret-key-change-me")
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_uri or os.environ.get(
         "DATABASE_URL", "postgresql://skillut:skillut@localhost:5432/skillut")
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
@@ -29,7 +32,7 @@ def create_app(service=None):
     login_manager.init_app(app)
 
     svc = service or Service(db)
-    jobs = JobManager(svc)
+    jobs = JobManager(svc, app.app_context)
     app.extensions["svc"] = svc
     app.extensions["jobs"] = jobs
 
@@ -222,10 +225,7 @@ def create_app(service=None):
         runner_kind = request.form.get("runner", "chat")
         allow_write = request.form.get("allow_write") == "on"
         execute = mode != "dry-run"
-        doctor = None
-        dpath = os.path.join(SKILLS_DIR, "..", "doctor.json")
-        if os.path.isfile(dpath):
-            doctor = json.load(open(dpath, encoding="utf-8"))
+        doctor = S().load_doctor()
         exec_id = jobs.submit(skill_id, case_filter=case_filter, mode=mode, allow_write=allow_write,
                               execute=execute, runner_kind=runner_kind, doctor=doctor, case_keys=case_keys)
         return redirect(url_for("execution_detail", exec_id=exec_id))
@@ -241,10 +241,7 @@ def create_app(service=None):
         runner_kind = request.form.get("runner", "chat")
         allow_write = request.form.get("allow_write") == "on"
         execute = mode != "dry-run"
-        doctor = None
-        dpath = os.path.join(SKILLS_DIR, "..", "doctor.json")
-        if os.path.isfile(dpath):
-            doctor = json.load(open(dpath, encoding="utf-8"))
+        doctor = S().load_doctor()
         exec_id = jobs.submit(skill_id, case_filter=case_filter, mode=mode, allow_write=allow_write,
                               execute=execute, runner_kind=runner_kind, doctor=doctor, case_keys=case_keys)
         return redirect(url_for("execution_detail", exec_id=exec_id))
@@ -274,8 +271,38 @@ def create_app(service=None):
                 resume = S().resume_plan(e)
             except ValueError as exc:
                 resume_error = str(exc)
-        return render_template("execution_detail.html", e=e, skill=skill,
+        review_keys = S().review_cases(e, skill) if not running else []
+        if review_keys and "review_token" not in session:
+            session["review_token"] = secrets.token_urlsafe(32)
+        review_json = json.dumps(skill["contract"], ensure_ascii=False, indent=2) if review_keys else None
+        return render_template("execution_detail.html", e=e, skill=skill, review_keys=review_keys,
+                               review_json=review_json,
                                running=running, resume=resume, resume_error=resume_error)
+
+    @app.post("/executions/<int:exec_id>/review-run")
+    @login_required
+    def review_run(exec_id):
+        token = session.get("review_token")
+        if not token or not secrets.compare_digest(token, request.form.get("token", "")):
+            abort(403, "请刷新页面后重新确认")
+        e = S().get_execution(exec_id)
+        if not e:
+            abort(404)
+        skill = S().get_skill(e["skill_id"])
+        keys = S().review_cases(e, skill)
+        if not keys or jobs.is_running(exec_id):
+            abort(409, "执行状态、契约或用例已变化，请返回技能详情核对")
+        basis = request.form.get("basis", "").strip()
+        if not basis or any(request.form.get(k) != "on" for k in ("reviewed", "allow_write")):
+            abort(400, "请填写预算依据、确认契约评审并授权本次写入")
+        doctor = S().load_doctor()
+        try:
+            S().review_for_run(skill, basis)
+        except ValueError as exc:
+            abort(400, str(exc))
+        new_id = jobs.submit(skill["id"], case_keys=keys, mode="execute", execute=True,
+                             runner_kind="chat", allow_write=True, doctor=doctor)
+        return redirect(url_for("execution_detail", exec_id=new_id), code=303)
 
     @app.route("/executions/<int:exec_id>/status")
     @login_required
@@ -318,7 +345,9 @@ def create_app(service=None):
         dump = lambda v: json.dumps(v, ensure_ascii=False, indent=2) if v else ""
         payload = (case_def or {}).get("payload") or (result or {}).get("payload_preview")
         chat_urls = [S()._chat_url(r) for r in (result or {}).get("runIds", []) if r]
+        reply, full_reply = read_reply(RUNS_DIR, exec_id, result)
         return render_template("execution_case_detail.html", e=e, skill=skill, key=key,
+                               reply=reply, full_reply=full_reply,
                                result=result, case_def=case_def, chat_urls=chat_urls,
                                payload_json=dump(payload),
                                expected_json=dump((case_def or {}).get("expected")),
@@ -392,8 +421,7 @@ def create_app(service=None):
     @app.route("/doctor")
     @login_required
     def doctor():
-        dpath = os.path.join(SKILLS_DIR, "..", "doctor.json")
-        data = json.load(open(dpath, encoding="utf-8")) if os.path.isfile(dpath) else None
+        data = S().load_doctor()
         return render_template("doctor.html", data=data)
 
     @app.route("/doctor/run", methods=["POST"])

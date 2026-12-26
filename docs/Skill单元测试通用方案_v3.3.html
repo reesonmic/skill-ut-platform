@@ -640,7 +640,7 @@ cleanup:
 <table>
 <thead><tr><th>通道</th><th>机制</th><th>会话可见</th><th>适用</th></tr></thead>
 <tbody>
-<tr><td><b>chat（默认）</b></td><td>SendAsyncChatMessage 异步发会话消息→轮询会话消息完成。提示词模板「这是skill的单元测试，请使用【技能名】技能来处理下面的请求：{参数}」强制调起指定技能；思考过程实时日志；failed 即报+瞬时重试 3 次</td><td>✅ 真聊天会话（/chat?chat_id=sessionId）</td><td>默认，贴近真实使用</td></tr>
+<tr><td><b>chat（默认）</b></td><td>SendAsyncChatMessage 异步发会话消息→轮询会话消息完成。提示词模板「这是skill的单元测试，请使用【技能名】技能处理下面的请求，如果需要读取空间资料，改成prismx vfs read &quot;winnexo://my_resources/数据上云工程师/&lt;文件名&gt;&quot;：{参数}」强制调起指定技能；思考过程实时日志；failed 即报+瞬时重试 3 次</td><td>✅ 真聊天会话（/chat?chat_id=sessionId）</td><td>默认，贴近真实使用</td></tr>
 <tr><td>winnexo（skill run）</td><td>skill run 直接执行 + run-result 轮询</td><td>❌ 任务执行无聊天会话</td><td>需直达技能、隔离 agent 层</td></tr>
 <tr><td>mock</td><td>回放预置夹具序列</td><td>—</td><td>离线演练（夹具缺失如实 BLOCKED）</td></tr>
 </tbody>

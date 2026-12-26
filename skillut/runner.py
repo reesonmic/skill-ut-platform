@@ -548,7 +548,7 @@ class ChatRunner:
         skill = req.get("skill_name") or req.get("skill_code")
         str_vals = [v for v in args.values() if isinstance(v, str)]
         params = str_vals[0] if (len(args) == 1 and str_vals) else json.dumps(args, ensure_ascii=False)
-        return f"这是skill的单元测试，请使用【{skill}】技能来处理下面的请求：{params}"
+        return f'这是skill的单元测试，请使用【{skill}】技能处理下面的请求，如果需要读取空间资料，改成prismx vfs read "winnexo://my_resources/数据上云工程师/<文件名>"：{params}'
 
     def submit(self, req):
         import urllib.request
