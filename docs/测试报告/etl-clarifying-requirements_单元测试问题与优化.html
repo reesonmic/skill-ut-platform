@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>需求梳理 · 单元测试问题与优化</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e42;--teal:#006a5b;--muted:#526779;--line:#d9e3e8}
+body{margin:0;background:#f4f7f9;color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(1120px,93%);margin:clamp(24px,5vh,60px) auto}
+header{margin:0 0 22px}
+.id{display:flex;align-items:center;gap:10px;color:var(--teal);font:600 14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.id:before{content:"";height:15px;width:4px;flex:none;border-radius:2px;background:#008779}
+h1{margin:9px 0 0;font-size:clamp(25px,3vw,34px);line-height:1.35;letter-spacing:.01em}
+.frame{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 6px 22px #16334706}
+table{border-collapse:collapse;width:100%;table-layout:fixed;text-align:left}
+th,td{padding:18px 22px;vertical-align:middle;overflow-wrap:anywhere}
+thead th{background:#203b50;color:white;padding-block:13px;font-size:15px;font-weight:600;letter-spacing:.04em}
+thead th:last-child{background:#09685f}
+thead th:first-child{width:21%}
+thead th:nth-child(2){width:36%}
+tbody tr+tr{border-top:1px solid var(--line)}
+tbody th{font-size:17px;line-height:1.5}
+small{display:block;margin-top:5px;color:var(--muted);font-size:12.5px;font-weight:400;line-height:1.55}
+td{color:#30475a}
+td:last-child{background:#f0faf7;color:#194c46}
+strong{font-weight:650;color:var(--teal)}
+code{font:500 .91em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+footer{margin:14px 2px 0;color:var(--muted);font-size:13px}
+@media screen and (max-width:860px){
+  main{width:min(94%,660px);margin:24px auto}
+  .frame{background:transparent;box-shadow:none;border:0;border-radius:0}
+  table,tbody,tr,th,td{display:block}
+  thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  tbody tr{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+  tbody th{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:13px 16px 0}
+  small{margin:0;font-size:12px}
+  td{padding:10px 16px 13px;font-size:15px}
+  td:before{content:"发现问题";color:#915018;font-size:13px;font-weight:650;margin-right:10px}
+  td:last-child:before{content:"Skill 优化";color:var(--teal)}
+  footer{margin:0 2px}
+}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body{background:white;font-size:11pt}
+  main{margin:0;width:100%}
+  h1{font-size:21pt}
+  header{margin-bottom:14px}
+  tr{break-inside:avoid}
+  th,td{padding:12px 15px}
+  .frame{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="id">etl-clarifying-requirements · v1.3</div>
+  <h1>需求梳理 · 单元测试问题与优化</h1>
+</header>
+<div class="frame">
+<table aria-label="需求梳理的五项测试发现与优化规则">
+<thead><tr><th scope="col">检查项</th><th scope="col">测试发现的问题</th><th scope="col">Skill 优化</th></tr></thead>
+<tbody>
+<tr>
+  <th scope="row">输入校验<small>第 12 轮 · C-13#53</small></th>
+  <td>工单类型为空，Skill 把标题“ETL新增任务”当成了工单类型。</td>
+  <td><strong>工单类型不从标题推断。</strong>必填项、类型、枚举或日期有误时，返回 <code>INVALID_INPUT</code> 并列明全部错误。</td>
+</tr>
+<tr>
+  <th scope="row">系统编码校验<small>第 12 轮 · C-13#44</small></th>
+  <td>用户中心填了消息中心的编码 <code>msgc</code>，Skill 未提示冲突。</td>
+  <td><strong>核对清单并请需求方确认</strong>是用户中心（<code>uc</code>）还是消息中心（<code>msgc</code>）。确认前不推导数据源和项目空间。</td>
+</tr>
+<tr>
+  <th scope="row">同步方式判断<small>第 10 轮 · C-01#3</small></th>
+  <td>全量和增量要求冲突时，Skill 仍追问合并键、增量字段和取数条件。</td>
+  <td><strong>先确认同步方式。</strong>保留双方说法，只有确定采用增量同步后，才核对增量专属项。</td>
+</tr>
+<tr>
+  <th scope="row">取数条件处理<small>第 12 轮 · C-13#49</small></th>
+  <td>取数条件尚未确认，Skill 就将表达式中的 <code>UpdatedAt</code> 认定为增量字段。</td>
+  <td><strong>条件未定时只保留已明确的增量字段。</strong>固定范围与周期窗口分开记录，无法拆分时保留原式并追问。</td>
+</tr>
+<tr>
+  <th scope="row">缺项处理<small>第 14 轮 · C-13#17、#50</small></th>
+  <td>两列缺少类型却合并成一项。另一张表缺字段清单，Skill 误交给需求方核实。</td>
+  <td><strong>整份清单缺失列一项，部分缺失逐列说明。</strong>需求方确认业务口径，平台核实字段名和类型。</td>
+</tr>
+</tbody>
+</table>
+</div>
+<footer>优化栏列出 Skill v1.3 当前规则，尚未逐项复测。</footer>
+</main>
+</body>
+</html>
