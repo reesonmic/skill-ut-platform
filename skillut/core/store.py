@@ -6,6 +6,9 @@
 """
 import json
 import os
+import threading
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 
 from datetime import datetime, timezone
 
@@ -32,9 +35,18 @@ def _model_to_dict(instance):
     return out
 
 
+@dataclass
+class RetryBatch:
+    """整批重试持有执行记录，各工作线程仅在合并结果时互斥。"""
+    status: str
+    changed: bool = False
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
 class Store:
     def __init__(self, db_instance=None):
         self._db = db_instance or db
+        self._log_lock = threading.Lock()
 
     # ---------------- settings ----------------
     def get_setting(self, key, default=None):
@@ -182,9 +194,13 @@ class Store:
         self._db.session.commit()
 
     def delete_cases(self, skill_id, case_ids):
-        TestCase.query.filter(
+        deleted = TestCase.query.filter(
             TestCase.skill_id == skill_id, TestCase.id.in_(case_ids)).delete(synchronize_session=False)
+        if deleted != len(case_ids):
+            self._db.session.rollback()
+            raise ValueError("所选用例已变更，本次未删除任何用例。请刷新后重新选择。")
         self._db.session.commit()
+        return deleted
 
     # ---------------- executions ----------------
     def create_execution(self, skill_id, mode, allow_write, case_filter):
@@ -212,8 +228,30 @@ class Store:
                 setattr(ex, k, v)
         self._db.session.commit()
 
-    def get_execution(self, exec_id):
-        ex = Execution.query.get(exec_id)
+    @contextmanager
+    def retrying(self, exec_id):
+        """占用原执行，保留上次完整结果，直到新结果与报告一起提交。"""
+        session = self._db.session
+        row = session.get(Execution, exec_id)
+        if not row or row.status in ("pending", "running"):
+            raise ValueError("执行不存在或仍在运行中。")
+        batch = RetryBatch(row.status)
+        query = Execution.query.filter_by(id=exec_id)
+        if query.filter_by(status=batch.status).update(
+                {"status": "running"}, synchronize_session=False) != 1:
+            session.rollback()
+            raise ValueError("原执行已变化，请刷新后重试。")
+        session.commit()
+        try:
+            yield batch
+        finally:
+            # 只在所有重试退场后释放批次。若全被取消或失败，恢复原状态。
+            session.rollback()
+            query.filter_by(status="running").update({"status": batch.status}, synchronize_session=False)
+            session.commit()
+
+    def get_execution(self, exec_id, *, refresh=False):
+        ex = self._db.session.get(Execution, exec_id, populate_existing=refresh)
         if not ex:
             return None
         e = _model_to_dict(ex)
@@ -277,11 +315,16 @@ class Store:
     def append_log(self, exec_id, line):
         if exec_id is None:
             return
-        max_seq = self._db.session.query(
-            db.func.coalesce(db.func.max(ExecutionLog.seq), -1)
-        ).filter(ExecutionLog.exec_id == exec_id).scalar()
-        self._db.session.add(ExecutionLog(exec_id=exec_id, seq=max_seq + 1, line=line))
-        self._db.session.commit()
+        # 同一执行的重试共用日志主键 (exec_id, seq)，取号与落库必须连续完成。
+        with self._log_lock:
+            session = self._db.session
+            try:
+                last = session.query(db.func.max(ExecutionLog.seq)).filter_by(exec_id=exec_id).scalar()
+                session.add(ExecutionLog(exec_id=exec_id, seq=(last or 0) + 1, line=line))
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
 
     def get_log_lines(self, exec_id):
         rows = (ExecutionLog.query
@@ -289,6 +332,22 @@ class Store:
                 .order_by(ExecutionLog.seq)
                 .all())
         return [r.line for r in rows]
+
+    def legacy_runner(self, exec_id):
+        """没有断点信息的执行只认框架日志，不从会话正文猜测执行器。"""
+        line = ExecutionLog.line
+        marker = (self._db.session.query(line).filter(
+            ExecutionLog.exec_id == exec_id,
+            line.like("[__:__:__] 执行器：%") |
+            line.like("[__:__:__]   发送会话消息%") |
+            line.like("[__:__:__]   提交 skill run%"))
+            .order_by(ExecutionLog.seq).limit(1).scalar())
+        if not marker:
+            return None
+        message = marker[11:].lstrip()
+        if message.startswith("执行器："):
+            return message.removeprefix("执行器：")
+        return "chat" if message.startswith("发送会话消息") else "winnexo"
 
     def interrupt_stale_executions(self):
         """启动时把孤儿 running/pending（旧进程线程已亡）置为 failed。"""

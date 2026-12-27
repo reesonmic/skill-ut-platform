@@ -60,7 +60,7 @@ forbidden:
 - 创建或修改任何平台资源
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 900
+  max_duration_sec: 1500
 fixtures:
   normal:
     系统编码: uc

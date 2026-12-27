@@ -55,7 +55,7 @@ forbidden:
 - 重复发起同版、同范围的已确认实例
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 900
+  max_duration_sec: 1500
 fixtures:
   normal:
     handoff:

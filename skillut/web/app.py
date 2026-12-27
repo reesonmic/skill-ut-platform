@@ -43,6 +43,7 @@ def create_app(service=None, *, database_uri=None):
 
     with app.app_context():
         db.create_all()
+        jobs.set_retry_limit(svc.store.get_setting("retry_limit", jobs.retry_limit))
     # 启动读路径：若启用 Git 化存储，先拉取产物仓库并物化到本地 DB（缓存重建）；未启用/失败均降级
     try:
         app.extensions["git_startup"] = svc.git_sync_startup()
@@ -68,7 +69,8 @@ def create_app(service=None, *, database_uri=None):
 
     @app.context_processor
     def inject_nav():
-        return {"nav_active": _NAV_GROUP.get(request.endpoint or "", "")}
+        return {"nav_active": _NAV_GROUP.get(request.endpoint or "", ""),
+                "retry_limit": jobs.retry_limit}
 
     def S():
         return app.extensions["svc"]
@@ -276,7 +278,7 @@ def create_app(service=None, *, database_uri=None):
             session["review_token"] = secrets.token_urlsafe(32)
         review_json = json.dumps(skill["contract"], ensure_ascii=False, indent=2) if review_keys else None
         return render_template("execution_detail.html", e=e, skill=skill, review_keys=review_keys,
-                               review_json=review_json,
+                               review_json=review_json, retry_runner=S().retry_runner(e), retry_in_place=True,
                                running=running, resume=resume, resume_error=resume_error)
 
     @app.post("/executions/<int:exec_id>/review-run")
@@ -325,11 +327,9 @@ def create_app(service=None, *, database_uri=None):
     @app.route("/executions/<int:exec_id>/cases")
     @login_required
     def execution_cases(exec_id):
-        data = S().case_progress(exec_id)
+        data = jobs.case_progress(exec_id)
         if data is None:
             abort(404)
-        data["running"] = jobs.is_running(exec_id)
-        data["stopping"] = jobs.stopping(exec_id)
         return jsonify(data)
 
     @app.route("/executions/<int:exec_id>/case")
@@ -378,6 +378,16 @@ def create_app(service=None, *, database_uri=None):
         cfg = S().get_winnexo_config()
         return render_template("config.html", cfg=cfg, test=None,
                                git=S().get_git_config(), git_msg=None)
+
+    @app.post("/config/retries")
+    @login_required
+    def config_retries():
+        limit = request.form.get("retry_limit", type=int)
+        if not limit or limit < 1:
+            abort(400, "重试并发数必须是正整数")
+        S().store.set_setting("retry_limit", limit)
+        jobs.set_retry_limit(limit)
+        return redirect(url_for("config", _anchor="retries"), code=303)
 
     @app.route("/config/test", methods=["POST"])
     @login_required

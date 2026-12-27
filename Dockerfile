@@ -6,4 +6,5 @@ COPY . .
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONUTF8=1
 EXPOSE 8000
-CMD ["gunicorn", "-w", "4", "-b", "0.0.0.0:8000", "skillut.web.wsgi:app"]
+# 重试队列和停止信号由进程内的 JobManager 统一管理。
+CMD ["gunicorn", "-w", "1", "--threads", "8", "-b", "0.0.0.0:8000", "skillut.web.wsgi:app"]

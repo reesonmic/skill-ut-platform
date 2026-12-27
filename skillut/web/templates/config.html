@@ -33,6 +33,19 @@
   </form>
 </div>
 
+{% if retry_limit %}
+<div class="card" id="retries">
+  <h2 style="margin-top:0">用例重试</h2>
+  <form method="post" action="{{ url_for('config_retries') }}">
+    <label for="retryLimit">重试并发上限</label>
+    <input id="retryLimit" type="number" min="1" step="1" required name="retry_limit"
+           value="{{ retry_limit }}" style="width:100px;margin-right:8px">
+    <button class="btn" type="submit">保存并发上限</button>
+    <p class="muted">所有执行记录共用，默认 3 条。调低上限不会中断已开始的重试。写入同一资源的用例会排队。</p>
+  </form>
+</div>
+{% endif %}
+
 <div class="card">
   <h2 style="margin-top:0">Git 化存储（产物仓库）</h2>
   <p class="muted">

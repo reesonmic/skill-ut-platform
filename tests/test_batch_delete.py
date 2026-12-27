@@ -3,16 +3,20 @@ import unittest
 from unittest.mock import patch
 
 from skillut.core import service
-from skillut.core.store import Store
 from skillut.web import create_app
 
 
 class BatchDeleteTest(unittest.TestCase):
     def setUp(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(service, "SKILLS_DIR", tmp):
-            self.store = Store(":memory:")
-            self.client = create_app(service.Service(self.store)).test_client()
-        self.addCleanup(self.store._conn.close)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(service, "SKILLS_DIR", tmp), \
+                patch.object(service, "build_gitstore", return_value=None):
+            app = create_app(database_uri="sqlite:///:memory:")
+        app.config.update(TESTING=True, LOGIN_DISABLED=True)
+        ctx = app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
+        self.store = app.extensions["svc"].store
+        self.client = app.test_client()
         self.sid = self.store.upsert_skill({"skill_code": "example"})
         other = self.store.upsert_skill({"skill_code": "other"})
         self.url = f"/api/skills/{self.sid}/cases"
@@ -54,5 +58,6 @@ class BatchDeleteTest(unittest.TestCase):
             self.assertIn(f'data-case-id="{cid}"', page)
         response = self.client.delete(self.url, json={"case_ids": self.ids})
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["deleted"], len(self.ids))
         self.assertEqual(self.remaining(), [])
         self.assertIn("暂无用例", self.client.get(f"/skills/{self.sid}").get_data(as_text=True))

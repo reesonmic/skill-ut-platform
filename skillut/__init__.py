@@ -40,8 +40,9 @@ def snapshot_results(cases):
         pass
 
 
-def set_log_context(exec_id):
+def set_log_context(exec_id, retry_key=None):
     _local.exec_id = exec_id
+    _local.retry_key = retry_key
     if exec_id is not None:
         with _log_lock:
             _log_registry.setdefault(exec_id, [])
@@ -68,7 +69,8 @@ def init_cases(exec_id, cases):
 def set_case_state(case_id, status, verdict=None):
     import time
     exec_id = getattr(_local, "exec_id", None)
-    if exec_id is None:
+    # 重试的运行状态由 JobManager 叠加展示，不重写主批次的进度。
+    if exec_id is None or getattr(_local, "retry_key", None):
         return
     with _log_lock:
         rows = _case_registry.setdefault(exec_id, [])
@@ -87,6 +89,11 @@ def set_case_state(case_id, status, verdict=None):
                      "t0": time.time() if status == "running" else None})
 
 
+def clear_cases(exec_id):
+    with _log_lock:
+        _case_registry.pop(exec_id, None)
+
+
 def get_cases(exec_id):
     with _log_lock:
         return [dict(r) for r in _case_registry.get(exec_id, [])]
@@ -96,7 +103,9 @@ def progress(msg):
     """实时进度输出（带时间戳，立即 flush）；绑定 exec_id 时同步写入内存日志。"""
     import datetime
     ts = datetime.datetime.now().strftime("%H:%M:%S")
-    line = f"[{ts}] {msg}"
+    retry_key = getattr(_local, "retry_key", None)
+    prefix = f"[重试 {retry_key}] " if retry_key else ""
+    line = f"[{ts}] {prefix}{msg}"
     print(line, flush=True)
     exec_id = getattr(_local, "exec_id", None)
     if exec_id is not None:

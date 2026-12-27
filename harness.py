@@ -371,6 +371,31 @@ def compute_gates(cases, contract, contract_defects):
 
 
 # ---------------------------------------------------------------- 主流程
+def summarize_cases(entry, cases, adapters, mode, runner):
+    """根据整批最新判定计算统计与门禁，不再执行用例或清理。"""
+    contract = entry["contract"]
+    code = contract["skill_code"]
+    defects = entry["contract_validation"]["defects"]
+    entry["cases"] = cases
+    entry["metrics"] = compute_metrics(cases)
+    entry["testable_coverage"] = compute_coverage(cases, contract, adapters)
+    if mode == "mock" and hasattr(runner, "snapshot_fixture"):
+        # mock 口径：X 源就绪 = 快照夹具存在（真实通道就绪度另见 meta.adapters）
+        coarse = contract.get("x_snapshot_granularity") == "inventory"
+        ready = sum((0.5 if coarse else 1) if ("X" in c["sources"]
+                    and runner.snapshot_fixture(code, c["case_id"]) is not None)
+                    else (0 if "X" in c["sources"] else 1) for c in cases)
+        entry["testable_coverage"] = {"ready": ready, "total": len(cases),
+                                      "rate": ready / len(cases) if cases else None}
+    entry["gates"] = compute_gates(cases, contract, defects)
+    if entry["gates"]["overall"] == "MET" and any(c.get("block_kind") == "user_stop" for c in cases):
+        entry["gates"]["overall"] = "PENDING"
+    # mock 回放纪律：演练结果不得准出（NOT_MET 保留，MET 降为 PENDING）
+    if mode == "mock" and entry["gates"]["overall"] == "MET":
+        entry["gates"]["overall"] = "PENDING"
+        entry["gates"]["mock_note"] = "mock 回放结果，门禁不得视为达标"
+
+
 def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False, allow_write=False,
         runner=None, mode=None, doctor=None, skill_filter=None, case_filter=None, ctx=None,
         cases_override=None):
@@ -404,6 +429,7 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
     judge_ctx = dict(ctx or {})
     judge_ctx.setdefault("templates", templates)
     judge_ctx.setdefault("mode", mode)
+    retry_key = judge_ctx.get("retry_key")
     for fn in files:
         with open(os.path.join(contracts_dir, fn), encoding="utf-8") as f:
             contract = yaml.safe_load(f)
@@ -434,7 +460,7 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                 progress(f"技能 {code}：展开 {len(cases)} 个用例"
                          + ("，哨兵 C-00 先行" if any(c["template"] == "C-00" for c in cases) else ""))
                 sentinel = next((c for c in cases if c["template"] == "C-00"), None)
-                if sentinel is None:
+                if sentinel is None and not retry_key:
                     sentinel = next((c for c in expand_cases(contract, templates, False)
                                      if c["template"] == "C-00"), None)
                     if sentinel is not None:
@@ -454,8 +480,9 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                         sentinel["resubmit_note"] = f"会话可用性阻塞（首轮 {first_verdict}），换会话重提一次"
                         progress(f"◀ C-00 重提后 {sentinel['verdict']}")
                     set_case_state(sentinel["case_id"], "done", sentinel["verdict"])
-                    from skillut import snapshot_results
-                    snapshot_results(cases)
+                    if not retry_key:
+                        from skillut import snapshot_results
+                        snapshot_results(cases)
                 if sentinel is not None:
                     if sentinel["verdict"] in ("ENV_BLOCKED", "BLOCKED") or sentinel.get("block_kind") == "user_stop":
                         env_reason = ("环境哨兵 C-00 未通过（" + sentinel["verdict"] + "）："
@@ -516,32 +543,19 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                             progress(f"    阻塞原因: {br}")
                     if case.get("runIds"):
                         progress(f"    runId: {'、'.join(case['runIds'])}")
-                from skillut import snapshot_results
-                snapshot_results(cases)
+                # 单条重试在整批报告生成后一次提交，不能先覆盖上次完整结果。
+                if not retry_key:
+                    from skillut import snapshot_results
+                    snapshot_results(cases)
             if control:
                 control.close()
-            entry["cases"] = cases
-            entry["metrics"] = compute_metrics(cases)
-            entry["testable_coverage"] = compute_coverage(cases, contract, adapters)
-            if mode == "mock" and hasattr(runner, "snapshot_fixture"):
-                # mock 口径：X 源就绪 = 快照夹具存在（真实通道就绪度另见 meta.adapters）
-                coarse = contract.get("x_snapshot_granularity") == "inventory"
-                ready = sum((0.5 if coarse else 1) if ("X" in c["sources"]
-                            and runner.snapshot_fixture(code, c["case_id"]) is not None)
-                            else (0 if "X" in c["sources"] else 1) for c in cases)
-                entry["testable_coverage"] = {"ready": ready, "total": len(cases),
-                                              "rate": ready / len(cases) if cases else None}
-            entry["gates"] = compute_gates(cases, contract, defects)
-            if entry["gates"]["overall"] == "MET" and any(c.get("block_kind") == "user_stop" for c in cases):
-                entry["gates"]["overall"] = "PENDING"
-            # mock 回放纪律：演练结果不得准出（NOT_MET 保留，MET 降为 PENDING）
-            if mode == "mock" and entry["gates"]["overall"] == "MET":
-                entry["gates"]["overall"] = "PENDING"
-                entry["gates"]["mock_note"] = "mock 回放结果，门禁不得视为达标"
+            summarize_cases(entry, cases, adapters, mode, runner)
             # 清理钩子：聚合各用例快照新增，按契约策略清理或生成人工清理计划
             from skillut.cleanup import run_cleanup
             agg = {}
             for c in cases:
+                if retry_key and c["case_id"] != retry_key:
+                    continue  # 只清理本次重试产生的对象
                 for s, d in (c.get("side_effects") or {}).items():
                     a = agg.setdefault(s, {"created": [], "modified": [], "deleted": []})
                     for k in a:

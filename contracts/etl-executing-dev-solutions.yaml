@@ -29,10 +29,12 @@ outputs:
   - ops-handoff.yaml
   - etl-executing-dev-solutions+*.md
   must_contain:
+  - status
   - target_table
   - sync_mode
-  - project_id
   - resources
+  - checks
+  - runs
 external_writes:
 - system: Dataphin
   object: dev_directory
@@ -61,7 +63,7 @@ forbidden:
 - 结果不明时不暂停下游
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 900
+  max_duration_sec: 1500
 fixtures:
   normal:
     spec_path: assets/shipment-line-spec.yaml

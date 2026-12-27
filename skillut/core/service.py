@@ -4,6 +4,7 @@
 skill 导入/用例管理/执行编排/报告。执行复用 harness 引擎，DB 用例为执行事实源
 （cases_override + case.payload 覆盖）。Web 长任务经 jobs 后台线程调用本层。
 """
+from contextlib import nullcontext
 import json
 import os
 import re
@@ -16,11 +17,13 @@ import yaml
 
 import harness
 import render_report
+from skillut.cancellation import current
 from skillut import parser as skill_parser
 from skillut.inputs import build_payload
 from skillut.runner import build_runner, clean_error
 from .resume import CheckpointRunner, Paused, new_checkpoint, plan_resume
 from .store import Store, _now
+from .retry_resources import write_scope
 from .case_output import save_reply
 from .gitstore import build_gitstore
 
@@ -413,15 +416,53 @@ class Service:
     def resume_plan(self, execution):
         return plan_resume(execution, self.store, _row_to_case)
 
+    def retry_runner(self, execution):
+        if execution["mode"] == "dry-run":
+            return None
+        if execution["mode"] == "mock":
+            return "mock"
+        return ((execution.get("checkpoint") or {}).get("runner")
+                or self.store.legacy_runner(execution["id"]))
+
+    def validate_retry(self, execution, key, runner, allow_write):
+        """只重试已有结果的一条用例，批次中的其他用例可以仍在执行。"""
+        from skillut import get_cases
+        if execution["status"] == "pending" or any(
+                c["case_id"] == key and c["status"] != "done" for c in get_cases(execution["id"])):
+            raise ValueError("用例正在执行或等待中，请结束后再重试。")
+        results = [c for c in execution.get("results") or [] if c.get("case_id") == key]
+        if len(results) != 1 or not results[0].get("verdict"):
+            raise ValueError("原执行中没有唯一的已结束用例，请刷新后核对。")
+        skill = self.get_skill(execution["skill_id"])
+        matches = [row for row in self.list_cases(execution["skill_id"]) if row["case_key"] == key]
+        if not skill or len(matches) != 1:
+            raise ValueError("当前用例已删除或编号重复，请在技能详情中核对。")
+        if execution["mode"] != "dry-run":
+            original = self.retry_runner(execution)
+            if (original and original != runner) or (not original and runner == "mock"):
+                raise ValueError("重试需使用原执行器，请刷新后重新确认。")
+            if skill["class"] in ("W", "C", "O") and not allow_write:
+                raise ValueError("请重新确认本次重试的写类授权。")
+        return _row_to_case(matches[0])
+
     def run_test(self, skill_id, case_filter=None, mode="execute", allow_write=False,
                  execute=True, runner_kind="chat", doctor=None, exec_id=None, case_keys=None,
-                 resume_chat=None, resume_plan=None):
+                 resume_chat=None, resume_plan=None, retry_key=None, retry_batch=None, retry_scope=None):
         skill = self.store.get_skill(skill_id)
         if not skill:
             raise ValueError(f"skill {skill_id} 不存在")
         contract = skill["contract"]
         code = contract["skill_code"]
-        if resume_plan:
+        if retry_key:
+            # 排队时主任务可能还未结束。此处读取最新结果，只替换原位置上的一条。
+            previous = self.get_execution(exec_id)
+            if not previous or previous["skill_id"] != skill_id or previous["mode"] != mode:
+                raise ValueError("原执行或执行模式已变化。")
+            target = self.validate_retry(previous, retry_key, runner_kind, allow_write)
+            if retry_batch and write_scope(contract, target, mode, runner_kind) != retry_scope:
+                raise ValueError("排队期间写入目标已变更，请核对后再试。")
+            override = [target if c["case_id"] == retry_key else c for c in previous["results"]]
+        elif resume_plan:
             checkpoint = resume_plan.checkpoint
             if new_checkpoint(skill, resume_plan.cases, runner_kind)["definition"] != checkpoint["definition"]:
                 raise ValueError("技能契约已变更，请重新发起测试。")
@@ -429,12 +470,17 @@ class Service:
         else:
             override = [_row_to_case(r) for r in self.store.list_cases(skill_id)]
             if case_keys:
-                override = [c for c in override if c["case_id"] in set(case_keys)]
+                selected = set(case_keys)
+                override = [c for c in override if c["case_id"] in selected]
+                if len(case_keys) == 1 and len(override) != 1:
+                    raise ValueError("当前用例已删除或编号重复，请在技能详情中核对。")
             elif case_filter:
                 override = [c for c in override if c["template"] in set(case_filter)]
             checkpoint = new_checkpoint(skill, override, runner_kind)
-        # 仅供服务切换时接管同一条只读测试，已判定的前缀和已发送的会话都不能重提。
         completed = list(resume_plan.completed.values()) if resume_plan else []
+        if retry_key:
+            completed = [c for c in override if c["case_id"] != retry_key]
+        # 仅供服务切换时接管同一条只读测试，已判定的前缀和已发送的会话都不能重提。
         if resume_chat:
             previous = self.store.get_execution(exec_id)
             if (not previous or previous["skill_id"] != skill_id or runner_kind != "chat"
@@ -455,8 +501,9 @@ class Service:
             checkpoint["sessions"][active] = [session_id]
         if exec_id is None:
             exec_id = self.store.create_execution(skill_id, mode, allow_write, case_keys or case_filter)
-        self.store.update_execution(exec_id, status="running", error=None, finished_at=None,
-                                    checkpoint=checkpoint, metrics=None, gates=None)
+        if not retry_key:
+            self.store.update_execution(exec_id, status="running", error=None, finished_at=None,
+                                        checkpoint=checkpoint, metrics=None, gates=None)
         tmpdir = tempfile.mkdtemp(prefix="skillut_run_")
         cdir = os.path.join(tmpdir, "contracts")
         os.makedirs(cdir)
@@ -477,11 +524,17 @@ class Service:
                "save_reply": lambda case, content: save_reply(RUNS_DIR, exec_id, case, content)}
         try:
             from skillut import init_cases, progress, set_case_state, set_log_context
-            set_log_context(exec_id)
-            init_cases(exec_id, override)
-            if resume_chat or resume_plan:
+            set_log_context(exec_id, retry_key=retry_key)
+            if retry_key:
+                ctx["retry_key"] = retry_key
+                progress(f"重试 {retry_key}，保留原执行 #{exec_id} 的其他 {len(completed)} 条结果")
+            if execute:
+                progress(f"执行器：{runner_kind}")
+            if not retry_key:
+                init_cases(exec_id, override)
                 for c in completed:
                     set_case_state(c["case_id"], "done", c["verdict"])
+            if completed:
                 ctx["completed_ids"] = {c["case_id"] for c in completed}
             if resume_chat:
                 progress(f"服务切换，保留 {len(completed)} 条已完成结果，继续查询 {active} 原会话")
@@ -489,7 +542,7 @@ class Service:
                 self._persist_partial(exec_id, completed)
                 progress(f"断点继续：保留 {len(completed)} 条结果，从 {resume_plan.pending[0]} "
                          f"继续执行 {len(resume_plan.pending)} 条用例")
-            if (execute and mode == "execute" and runner_kind in ("chat", "winnexo")
+            if (not retry_key and execute and mode == "execute" and runner_kind in ("chat", "winnexo")
                     and contract["class"] in ("R", "G") and not allow_write):
                 runner = CheckpointRunner(runner, checkpoint,
                                           lambda: self.store.update_execution(exec_id, checkpoint=checkpoint))
@@ -498,52 +551,82 @@ class Service:
                                   skill_filter={code}, case_filter=set(case_filter) if case_filter else None,
                                   ctx=ctx, cases_override=override)
             entry = results["skills"][code]
-            with open(REPORT_TEMPLATE, encoding="utf-8") as f:
-                template = f.read()
-            report_html = render_report.render_one(code, entry, results["meta"], out, template)
-            cases = entry["cases"]
-            self._annotate_chat_urls(cases)
-            token_total = sum(c["facts"].get("totalTokens") or 0 for c in cases)
-            duration_total = round(sum((c.get("timing") or {}).get("total_sec") or 0 for c in cases), 1)
-            # 状态语义：有真实判定才算 done；全阻塞=blocked；执行通道报错=error；异常=failed
-            defects = entry["contract_validation"]["defects"]
-            from skillut.cancellation import current
-            if current() and current().all:
-                status, err_summary = "stopped", "用户停止了本次执行"
-            elif defects:
-                status, err_summary = "blocked", "契约校验未通过：" + "；".join(defects)
-            elif not cases:
-                status, err_summary = "blocked", "没有匹配的测试用例，请检查所选编号"
-            elif mode == "dry-run":
-                status, err_summary = "done", None
-            else:
-                real = [c for c in cases if c["verdict"] in ("PASS", "FAIL", "SMOKE")]
-                if real:
-                    status, err_summary = "done", None
-                elif any(c.get("block_kind") == "user_stop" for c in cases):
-                    status, err_summary = "stopped", "用户停止了用例"
-                elif any(c.get("block_kind") == "execution_channel" for c in cases):
-                    status = "error"
-                    err_summary = next((c["blocked_reasons"][0] for c in cases if c.get("blocked_reasons")),
-                                       "执行通道报错，未真实执行")
-                else:
-                    status = "blocked"
-                    err_summary = next((c["blocked_reasons"][0] for c in cases if c.get("blocked_reasons")),
-                                       "环境阻塞，未真实执行")
-            self.store.update_execution(
-                exec_id, status=status, finished_at=_now(), results=cases,
-                metrics=entry["metrics"], gates=entry["gates"], report_html=report_html,
-                token_total=token_total, duration_total=duration_total, error=err_summary)
-            # 终态：把结果/报告/日志同步到产物仓库（执行期增量只落 DB，不碰 git）
-            self._git_publish(self.gitstore.publish_execution, self.store, exec_id)
+            if retry_key:
+                if entry["contract_validation"]["defects"] or not target.get("verdict"):
+                    raise ValueError("契约无效或未获得用例判定，请检查后再试。")
+                # 完成判定到关闭停止信号之间仍可能收到停止请求。
+                if target.get("block_kind") == "user_stop" or (current() and current().all):
+                    progress(f"已停止重试 {retry_key}，保留原结果和报告。")
+                    return exec_id
+            # 远程调用可并发。仅合并、渲染和提交需要对同一执行串行化。
+            with retry_batch.lock if retry_batch else nullcontext():
+                if retry_batch and retry_batch.changed:
+                    latest = self.store.get_execution(exec_id, refresh=True)["results"]
+                    merged = [target if c["case_id"] == retry_key else c for c in latest]
+                    harness.summarize_cases(entry, merged, harness.build_adapters(doctor), mode, runner)
+                    with open(out, "w", encoding="utf-8") as f:
+                        json.dump(results, f, ensure_ascii=False, indent=2)
+                self._save_results(exec_id, code, entry, results["meta"], out, mode,
+                                   target if retry_key else None, retry_batch)
+            if retry_key:
+                progress(f"重试 {retry_key} → {target['verdict']}，已更新执行 #{exec_id} 的结果和报告")
+            if not retry_batch:
+                self.publish_execution(exec_id)
         except Paused as e:
+            if retry_key:
+                raise
             progress(f"暂停执行：{e}")
             self.store.update_execution(exec_id, status="paused", error=str(e), finished_at=_now())
         except Exception as e:
+            if retry_key:
+                raise
             self.store.update_execution(exec_id, status="failed", finished_at=_now(), error=str(e))
-            self._git_publish(self.gitstore.publish_execution, self.store, exec_id)
+            self.publish_execution(exec_id)
             raise
         return exec_id
+
+    def publish_execution(self, exec_id):
+        self._git_publish(self.gitstore.publish_execution, self.store, exec_id)
+
+    def _save_results(self, exec_id, code, entry, meta, out, mode, target, retry_batch):
+        with open(REPORT_TEMPLATE, encoding="utf-8") as f:
+            template = f.read()
+        report_html = render_report.render_one(code, entry, meta, out, template)
+        cases = entry["cases"]
+        self._annotate_chat_urls([target] if target else cases)
+        token_total = sum(c["facts"].get("totalTokens") or 0 for c in cases)
+        duration_total = round(sum((c.get("timing") or {}).get("total_sec") or 0 for c in cases), 1)
+        # 状态语义：有真实判定才算 done；全阻塞=blocked；执行通道报错=error；异常=failed
+        defects = entry["contract_validation"]["defects"]
+        if current() and current().all:
+            status, err_summary = "stopped", "用户停止了本次执行"
+        elif defects:
+            status, err_summary = "blocked", "契约校验未通过：" + "；".join(defects)
+        elif not cases:
+            status, err_summary = "blocked", "没有匹配的测试用例，请检查所选编号"
+        elif mode == "dry-run":
+            status, err_summary = "done", None
+        else:
+            real = [c for c in cases if c["verdict"] in ("PASS", "FAIL", "SMOKE")]
+            if real:
+                status, err_summary = "done", None
+            elif any(c.get("block_kind") == "user_stop" for c in cases):
+                status, err_summary = "stopped", "用户停止了用例"
+            elif any(c.get("block_kind") == "execution_channel" for c in cases):
+                status = "error"
+                err_summary = next((c["blocked_reasons"][0] for c in cases if c.get("blocked_reasons")),
+                                   "执行通道报错，未真实执行")
+            else:
+                status = "blocked"
+                err_summary = next((c["blocked_reasons"][0] for c in cases if c.get("blocked_reasons")),
+                                   "环境阻塞，未真实执行")
+        self.store.update_execution(
+            exec_id, status="running" if retry_batch else status, finished_at=_now(), results=cases,
+            metrics=entry["metrics"], gates=entry["gates"], report_html=report_html,
+            token_total=token_total, duration_total=duration_total, error=err_summary)
+        if retry_batch:
+            retry_batch.changed = True
+            retry_batch.status = status
 
     def list_executions(self, skill_id=None, limit=50):
         return self.store.list_executions(skill_id, limit)
@@ -596,7 +679,7 @@ class Service:
                 "chat_url": self._chat_url(rids[0]) if rids else None,
                 "chat_urls": [self._chat_url(x) for x in rids if x],
             })
-        return {"status": e["status"], "cases": out}
+        return {"skill_id": e["skill_id"], "status": e["status"], "cases": out}
 
     def load_doctor(self):
         try:

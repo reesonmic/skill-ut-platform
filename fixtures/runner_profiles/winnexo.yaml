@@ -36,7 +36,7 @@ status_map:
   Cancelled: failed
 polling:
   interval_sec: 5                # CLI 文档建议 3–5 秒
-  timeout_sec: 900               # 实际取 min(契约 budget.max_duration_sec, 此值)
+  timeout_sec: 1500              # 参考值，轮询时以技能契约的 budget.max_duration_sec 为准
 submit_reject:
   exit_code_nonzero: true
   code_path: Code

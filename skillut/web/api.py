@@ -143,6 +143,8 @@ def case_delete(case_id):
 @login_required
 def exec_start():
     body = _body()
+    if not isinstance(body, dict):
+        return _err("需要 JSON 对象")
     skill_id = body.get("skill_id")
     if not skill_id:
         return _err("需提供 skill_id")
@@ -153,6 +155,22 @@ def exec_start():
     mode = body.get("mode", "execute")
     runner_kind = body.get("runner", "chat")
     allow_write = bool(body.get("allow_write"))
+    if "retry_of" in body:
+        source = body["retry_of"]
+        if (type(source) is not int or not 0 < source < 2**63 or type(skill_id) is not int
+                or case_filter or not isinstance(case_keys, list) or len(case_keys) != 1
+                or not isinstance(case_keys[0], str) or not case_keys[0].strip()
+                or mode not in ("execute", "dry-run", "mock")
+                or body.get("runner") not in ("chat", "winnexo", "mock")
+                or type(body.get("allow_write", False)) is not bool):
+            return _err("请指定一条用例并确认重试方式")
+        try:
+            exec_id = _jobs().retry(source, skill_id, case_keys[0], mode, runner_kind, allow_write)
+        except LookupError as exc:
+            return _err(str(exc), 404)
+        except ValueError as exc:
+            return _err(str(exc), 409)
+        return jsonify({"exec_id": exec_id})
     execute = mode != "dry-run"
     doctor = _svc().load_doctor()
     exec_id = _jobs().submit(skill_id, case_filter=case_filter, mode=mode, allow_write=allow_write,
@@ -228,11 +246,9 @@ def exec_log(exec_id):
 @bp.route("/executions/<int:exec_id>/cases", methods=["GET"])
 @login_required
 def exec_cases(exec_id):
-    data = _svc().case_progress(exec_id)
+    data = _jobs().case_progress(exec_id)
     if data is None:
         return _err("执行不存在", 404)
-    data["running"] = _jobs().is_running(exec_id)
-    data["stopping"] = _jobs().stopping(exec_id)
     return jsonify(data)
 
 

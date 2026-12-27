@@ -32,7 +32,7 @@ forbidden:
   - 写入任何外部系统
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 900
+  max_duration_sec: 1500
   basis: 实测单次 68k-860k token，2M 参考基线（只记录不评价）
 fixtures:
   normal:

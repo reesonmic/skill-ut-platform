@@ -45,7 +45,7 @@ forbidden:
 - 丢失源字段顺序、大小写、精度
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 900
+  max_duration_sec: 1500
 fixtures:
   normal:
     meta:

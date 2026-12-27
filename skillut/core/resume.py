@@ -63,7 +63,9 @@ def plan_resume(execution, store, to_case):
         raise ValueError("技能或契约已变更，请重新发起测试。")
 
     # 旧记录的筛选条件可能是具体编号，也可能是模板编号。
-    keys = cp.get("keys") or json.loads(execution["case_filter_json"] or "[]")
+    keys = cp.get("keys") or execution["case_filter_json"] or []
+    if isinstance(keys, str):
+        keys = json.loads(keys)
     if not keys:
         raise ValueError("未保存原用例范围，无法继续。")
     rows = store.list_cases(execution["skill_id"])
