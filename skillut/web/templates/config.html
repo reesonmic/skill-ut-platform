@@ -35,13 +35,13 @@
 
 {% if retry_limit %}
 <div class="card" id="retries">
-  <h2 style="margin-top:0">用例重试</h2>
+  <h2 style="margin-top:0">用例并发</h2>
   <form method="post" action="{{ url_for('config_retries') }}">
-    <label for="retryLimit">重试并发上限</label>
+    <label for="retryLimit">并发上限</label>
     <input id="retryLimit" type="number" min="1" step="1" required name="retry_limit"
            value="{{ retry_limit }}" style="width:100px;margin-right:8px">
     <button class="btn" type="submit">保存并发上限</button>
-    <p class="muted">所有执行记录共用，默认 3 条。调低上限不会中断已开始的重试。写入同一资源的用例会排队。</p>
+    <p class="muted">点击「执行选中用例」后，系统会按上限自动并行执行，有空位时自动补位。所有批次和重试共用此上限，默认 3 条。写入同一资源的用例会排队。调低上限不会中断运行中的用例。</p>
   </form>
 </div>
 {% endif %}

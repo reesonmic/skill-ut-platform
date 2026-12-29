@@ -1,4 +1,4 @@
-"""根据实际写入目标判断两条重试能否并行。"""
+"""根据实际写入目标判断两条用例能否并行。"""
 from dataclasses import dataclass
 
 

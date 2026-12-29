@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import zipfile
 
@@ -115,8 +116,9 @@ class Service:
     # ---------------- skills ----------------
     def import_skill(self, path, contract_override=None):
         """显式迁移优先。普通重导只更新包和版本，保留工作台契约及用例。"""
+        existing = None
         if contract_override is not None:
-            contract = contract_override
+            contract = self._versioned_contract(contract_override, path)
         else:
             parsed = skill_parser.parse_skill(path)
             code = parsed["skill_code"]
@@ -126,14 +128,12 @@ class Service:
                 contract = self._local_contract(code) or contract
             if contract is None:
                 contract = self._draft_contract(parsed)
-            if existing:
-                # sync_cases 会删除并重建所有行，重导不应改变用例 ID 或恢复已移除的用例。
-                sid = self.store.upsert_skill(contract, package_path=path)
-                self._git_publish(self.gitstore.publish_skill, self.store, sid,
-                                  package_src=path if path and os.path.exists(path) else None)
-                return sid
+            # 内置契约和工作台契约描述测试规则，技能版本来自本次导入的 SKILL.md。
+            contract = dict(contract, skill_version=parsed["skill_version"])
         sid = self.store.upsert_skill(contract, package_path=path)
-        self.sync_cases(sid)
+        # 重导不重建用例，保留原用例 ID 和人工编辑。
+        if not existing:
+            self.sync_cases(sid)
         self._git_publish(self.gitstore.publish_skill, self.store, sid,
                           package_src=path if path and os.path.exists(path) else None)
         return sid
@@ -215,11 +215,24 @@ class Service:
             with open(draft, encoding="utf-8") as f:
                 return yaml.safe_load(f)
 
+    @staticmethod
+    def _versioned_contract(contract, path):
+        version = skill_parser.resolve_version(contract["skill_code"], path, contract.get("skill_version"))
+        return dict(contract, skill_version=version)
+
     def list_skills(self):
-        return self.store.list_skills()
+        # 本地包可能在导入后更新。只刷新读取结果，不改动契约的更新时间和历史报告。
+        skills = self.store.list_skills()
+        for skill in skills:
+            skill["version"] = skill_parser.resolve_version(skill["code"], skill["package_path"], skill["version"])
+        return skills
 
     def get_skill(self, skill_id=None, code=None):
-        return self.store.get_skill(skill_id, code)
+        skill = self.store.get_skill(skill_id, code)
+        if skill:
+            skill["contract"] = self._versioned_contract(skill["contract"], skill["package_path"])
+            skill["version"] = skill["contract"]["skill_version"]
+        return skill
 
     def delete_skill(self, skill_id):
         skill = self.store.get_skill(skill_id)
@@ -230,9 +243,9 @@ class Service:
 
     def update_contract(self, skill_id, contract):
         skill = self.store.get_skill(skill_id)
-        self.store.upsert_skill(contract, package_path=skill.get("package_path"))
-        self.sync_cases(skill_id)
         pkg = skill.get("package_path")
+        self.store.upsert_skill(self._versioned_contract(contract, pkg), package_path=pkg)
+        self.sync_cases(skill_id)
         self._git_publish(self.gitstore.publish_skill, self.store, skill_id,
                           package_src=pkg if pkg and os.path.exists(pkg) else None)
 
@@ -447,7 +460,8 @@ class Service:
 
     def run_test(self, skill_id, case_filter=None, mode="execute", allow_write=False,
                  execute=True, runner_kind="chat", doctor=None, exec_id=None, case_keys=None,
-                 resume_chat=None, resume_plan=None, retry_key=None, retry_batch=None, retry_scope=None):
+                 resume_chat=None, resume_plan=None, retry_key=None, retry_batch=None, retry_scope=None,
+                 schedule_cases=None):
         skill = self.store.get_skill(skill_id)
         if not skill:
             raise ValueError(f"skill {skill_id} 不存在")
@@ -510,10 +524,22 @@ class Service:
         with open(os.path.join(cdir, f"{code}.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(contract, f, allow_unicode=True, sort_keys=False)
         out = os.path.join(tmpdir, "results.json")
-        runner = None
-        if execute:
-            runner = build_runner(runner_kind, fixture_dir=os.path.join(ROOT, "fixtures", "mock_runs"),
-                                  env_config=self.get_winnexo_config())
+        env_config = self.get_winnexo_config() if execute else None
+        checkpoint_lock = threading.Lock()
+
+        def new_runner():
+            if not execute:
+                return None
+            instance = build_runner(runner_kind, fixture_dir=os.path.join(ROOT, "fixtures", "mock_runs"),
+                                    env_config=env_config)
+            if (not retry_key and mode == "execute" and runner_kind in ("chat", "winnexo")
+                    and contract["class"] in ("R", "G") and not allow_write):
+                return CheckpointRunner(instance, checkpoint,
+                                        lambda: self.store.update_execution(exec_id, checkpoint=checkpoint),
+                                        checkpoint_lock)
+            return instance
+
+        runner = new_runner()
         skill_dirs = {}
         pkg = skill.get("package_path")
         if pkg and os.path.isdir(pkg):
@@ -522,6 +548,12 @@ class Service:
             skill_dirs[code] = os.path.join(ROOT, "skills", code)
         ctx = {"skill_dirs": skill_dirs, "skill_package": pkg,
                "save_reply": lambda case, content: save_reply(RUNS_DIR, exec_id, case, content)}
+        if schedule_cases:
+            # 每条并行用例独占执行器，避免会话、轮询和停止请求串到其他用例。
+            def schedule(cases, indices, run_one):
+                schedule_cases(cases, indices, contract, mode, runner_kind,
+                               lambda case, index: run_one(case, runner if index == indices[0] else new_runner()))
+            ctx["schedule_cases"] = schedule
         try:
             from skillut import init_cases, progress, set_case_state, set_log_context
             set_log_context(exec_id, retry_key=retry_key)
@@ -542,10 +574,6 @@ class Service:
                 self._persist_partial(exec_id, completed)
                 progress(f"断点继续：保留 {len(completed)} 条结果，从 {resume_plan.pending[0]} "
                          f"继续执行 {len(resume_plan.pending)} 条用例")
-            if (not retry_key and execute and mode == "execute" and runner_kind in ("chat", "winnexo")
-                    and contract["class"] in ("R", "G") and not allow_write):
-                runner = CheckpointRunner(runner, checkpoint,
-                                          lambda: self.store.update_execution(exec_id, checkpoint=checkpoint))
             results = harness.run(cdir, COMMON_CASES, out, with_optional=True, execute=execute,
                                   allow_write=allow_write, runner=runner, mode=mode, doctor=doctor,
                                   skill_filter={code}, case_filter=set(case_filter) if case_filter else None,
@@ -628,15 +656,26 @@ class Service:
             retry_batch.changed = True
             retry_batch.status = status
 
+    def delete_execution(self, exec_id):
+        from skillut import forget_execution
+        from .case_output import delete_replies
+        results = self.store.delete_execution(exec_id)
+        forget_execution(exec_id)
+        delete_replies(RUNS_DIR, exec_id, results)
+
     def list_executions(self, skill_id=None, limit=50):
         return self.store.list_executions(skill_id, limit)
 
     def get_execution(self, exec_id):
-        return self.store.get_execution(exec_id)
+        execution = self.store.get_execution(exec_id)
+        if execution and execution.get("metrics"):
+            metrics = render_report.current_metrics(execution["metrics"])
+            execution["metrics"] = execution["metrics_json"] = metrics
+        return execution
 
     def get_report_html(self, exec_id):
         e = self.store.get_execution(exec_id)
-        return e.get("report_html") if e else None
+        return render_report.current_report_html(e.get("report_html")) if e else None
 
     def case_progress(self, exec_id):
         """用例进度（合并内存实时态 + 落库结果）：百分比/耗时/结果/会话URL。"""

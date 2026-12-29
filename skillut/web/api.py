@@ -210,6 +210,20 @@ def exec_resume(exec_id):
     return jsonify({"exec_id": exec_id}), 202
 
 
+@bp.post("/executions/<int:exec_id>/run-case")
+@login_required
+def exec_run_case(exec_id):
+    body = request.get_json(silent=True)
+    if (not isinstance(body, dict) or set(body) != {"case_id"}
+            or not isinstance(body["case_id"], str) or not body["case_id"].strip()):
+        return _err("请指定一个 case_id")
+    try:
+        _jobs().run_case(exec_id, body["case_id"])
+    except ValueError as exc:
+        return _err(str(exc), 409)
+    return jsonify({"exec_id": exec_id}), 202
+
+
 @bp.post("/executions/<int:exec_id>/stop")
 @login_required
 def exec_stop(exec_id):
@@ -217,9 +231,14 @@ def exec_stop(exec_id):
     if not isinstance(body, dict):
         return _err("需要 JSON 请求")
     case_id = body.get("case_id")
-    if body != {"all": True} and (not isinstance(case_id, str) or not case_id or set(body) != {"case_id"}):
+    queued_only = body.get("queued_only") is True
+    fields = {"case_id", "queued_only"} if queued_only else {"case_id"}
+    if not (set(body) == {"all"} and body["all"] is True) and (
+            not isinstance(case_id, str) or not case_id or set(body) != fields):
         return _err("请指定一个 case_id 或 all=true")
-    if not _jobs().stop(exec_id, case_id):
+    if not _jobs().stop(exec_id, case_id, queued_only=queued_only):
+        if queued_only:
+            return _err("用例已离开排队状态，请刷新进度。", 409)
         return _err("执行或指定用例已结束，无法停止", 409)
     return jsonify({"stopping": True}), 202
 

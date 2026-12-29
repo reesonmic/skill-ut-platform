@@ -37,13 +37,34 @@ def tag(status):
     return f'<span class="tag {TAG.get(status, "t-n")}">{esc(status)}</span>'
 
 
+def current_metrics(metrics):
+    """旧版结果文件和执行记录只忽略已取消的指标，其余字段仍参与复算核对。"""
+    return {key: value for key, value in metrics.items() if key != "smoke_pass_rate"}
+
+
+def current_report_html(text):
+    """只调整旧模板的展示，保留历史报告的判定、版本和生成时间。"""
+    if not text or '<div class="lbl">冒烟通过率</div>' not in text:
+        return text
+    text = re.sub(r'<div class="card">\s*<div class="lbl">冒烟通过率</div>\s*'
+                  r'<div class="val">[^<]*</div>\s*<div class="unit">[^<]*</div>\s*</div>',
+                  '', text, count=1)
+    text = re.sub(r'<tr><td>冒烟通过率</td><td><code>metrics\.smoke_pass_rate</code></td>'
+                  r'<td>[^<]*</td></tr>', '', text, count=1)
+    return (text.replace('<b>冒烟通过率</b>只说明跑得起来；', '', 1)
+                .replace('再看三口径', '再看测试指标', 1)
+                .replace('<h2>一、三口径</h2>', '<h2>一、测试指标</h2>', 1)
+                .replace('.cards{display:grid;grid-template-columns:repeat(3,1fr)',
+                         '.cards{display:grid;grid-template-columns:repeat(2,1fr)', 1))
+
+
 def render_one(code, entry, meta, results_path, template):
     c = entry["contract"]
     cases = entry["cases"]
 
     # 复用框架口径函数复算，并与结果文件核对（不另算一套）
     metrics = harness.compute_metrics(cases)
-    if metrics != entry["metrics"]:
+    if metrics != current_metrics(entry["metrics"]):
         raise ValueError(f"{code}: 结果文件 metrics 与框架复算不一致，拒绝渲染")
     counts = metrics["counts"]
 
@@ -261,7 +282,6 @@ def render_one(code, entry, meta, results_path, template):
         "VERDICT_SUB": vsub,
         "FUNC_RATE": pct(metrics["functional_pass_rate"]),
         "FUNC_DEN": str(counts["PASS"] + counts["FAIL"]),
-        "SMOKE_RATE": pct(metrics["smoke_pass_rate"]),
         "COV_RATE": pct(cov["rate"]),
         "COV_DETAIL": f"{cov['ready']}/{cov['total']}",
         "DIST_CARDS": dist,
@@ -288,7 +308,7 @@ def render_one(code, entry, meta, results_path, template):
         "RESULT_FILE": esc(results_path),
         "CONTRACT_FILE": esc(entry["contract_file"]),
     }
-    out = template
+    out = current_report_html(template)
     for k, v in repl.items():
         out = out.replace("{{" + k + "}}", v)
     leftover = re.findall(r"\{\{[A-Z_]+\}\}", out)
@@ -315,7 +335,6 @@ def render_index(results, out_dir, trend):
             f"<td class='center'>{esc(e['contract'].get('class', '?'))}</td>"
             f"<td class='center'>{len(e['cases'])}</td>"
             f"<td class='center'>{pct(m['functional_pass_rate'])}</td>"
-            f"<td class='center'>{pct(m['smoke_pass_rate'])}</td>"
             f"<td class='center'>{pct(cov['rate'])} ({cov['ready']}/{cov['total']})</td>"
             f"<td class='center'>{tag(overall)}</td>"
             f"<td class='center'>{m['counts']['FAIL']} / {m['counts']['BLOCKED']}</td></tr>")
@@ -367,7 +386,6 @@ def archive_baseline(results, results_path, out_dir, archive_dir):
     trend["history"].append({
         "ts": ts, "mode": results["meta"]["mode"],
         "skills": {code: {"functional_pass_rate": e["metrics"]["functional_pass_rate"],
-                          "smoke_pass_rate": e["metrics"]["smoke_pass_rate"],
                           "coverage": e["testable_coverage"]["rate"],
                           "gates": e["gates"]["overall"],
                           "totalTokens": sum(x["facts"].get("totalTokens") or 0 for x in e["cases"])}

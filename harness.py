@@ -292,11 +292,9 @@ def compute_metrics(cases):
     for c in cases:
         counts[c["verdict"]] += 1
     func_den = counts["PASS"] + counts["FAIL"]
-    smoke_den = func_den + counts["SMOKE"]
     return {
         "counts": counts,
         "functional_pass_rate": (counts["PASS"] / func_den) if func_den else None,
-        "smoke_pass_rate": ((counts["PASS"] + counts["SMOKE"]) / smoke_den) if smoke_den else None,
     }
 
 
@@ -452,6 +450,27 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
             cases = cases_override if cases_override is not None else expand_cases(contract, templates, with_optional)
             if case_filter:
                 cases = [c for c in cases if c["template"] in case_filter]
+            control = cancellation.current()
+            completed_ids = judge_ctx.get("completed_ids", ())
+            schedule = judge_ctx.get("schedule_cases")
+
+            def run_group(indices, run_one):
+                if schedule:
+                    schedule(cases, indices, run_one)
+                    if not (control and control.all):
+                        return
+                for index in indices:
+                    case = cases[index]
+                    if control and control.all:
+                        if not case.get("verdict"):
+                            _mark_stopped(case)
+                    else:
+                        run_one(case, runner)
+                        # 重试在整批报告生成后一次提交，不能先覆盖上次完整结果。
+                        if not retry_key:
+                            from skillut import snapshot_results
+                            snapshot_results(cases)
+
             # v3.1 环境哨兵门控：execute 模式 C-00 强制先行（即使被 --case 过滤也补跑）。
             # 哨兵 ENV_BLOCKED/BLOCKED → 功能用例不消耗执行直接 ENV_BLOCKED；
             # C-05（边界）/C-10（依赖失败诚实性）不依赖健康环境，照常执行。
@@ -465,9 +484,10 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                                      if c["template"] == "C-00"), None)
                     if sentinel is not None:
                         cases.insert(0, sentinel)
-                if sentinel is not None and sentinel["case_id"] not in judge_ctx.get("completed_ids", ()):
+
+                def run_sentinel(sentinel, case_runner):
                     progress("▶ C-00 环境哨兵（normal 夹具须产出完整领域结果）")
-                    _run_case(sentinel, contract, adapters, allow_write, runner, judge_ctx)
+                    _run_case(sentinel, contract, adapters, allow_write, case_runner, judge_ctx)
                     progress(f"◀ C-00 {sentinel['verdict']}"
                              + (f"（{sentinel.get('block_kind')}）" if sentinel.get("block_kind") else ""))
                     # v3.1 重提策略：会话可用性阻塞换会话重提一次（留痕）；其他阻塞不重提
@@ -475,33 +495,26 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                             and sentinel.get("block_kind") == "session_availability":
                         first_verdict = sentinel["verdict"]
                         progress("↻ 哨兵会话不可用，换会话重提一次")
-                        _run_case(sentinel, contract, adapters, allow_write, runner, judge_ctx)
+                        _run_case(sentinel, contract, adapters, allow_write, case_runner, judge_ctx)
                         sentinel["resubmitted"] = True
                         sentinel["resubmit_note"] = f"会话可用性阻塞（首轮 {first_verdict}），换会话重提一次"
                         progress(f"◀ C-00 重提后 {sentinel['verdict']}")
                     set_case_state(sentinel["case_id"], "done", sentinel["verdict"])
-                    if not retry_key:
-                        from skillut import snapshot_results
-                        snapshot_results(cases)
+
+                if sentinel is not None and sentinel["case_id"] not in completed_ids:
+                    index = cases.index(sentinel)
+                    run_group([index], run_sentinel)
+                    sentinel = cases[index]
                 if sentinel is not None:
                     if sentinel["verdict"] in ("ENV_BLOCKED", "BLOCKED") or sentinel.get("block_kind") == "user_stop":
                         env_reason = ("环境哨兵 C-00 未通过（" + sentinel["verdict"] + "）："
                                       + "；".join(sentinel.get("blocked_reasons") or ["见哨兵用例明细"]))
                         progress(f"⊘ 哨兵未通过，功能用例 ENV_BLOCKED 零执行（C-05/C-10 除外）")
-            control = cancellation.current()
-            completed_ids = judge_ctx.get("completed_ids", ())
-            for case in cases:
-                if case["case_id"] in completed_ids:
-                    continue
-                if control and control.all:
-                    if not case.get("verdict"):
-                        _mark_stopped(case)
-                    continue
+
+            def run_one(case, case_runner):
                 if not execute:
                     judge_dry_run(case)
                     set_case_state(case["case_id"], "done", case["verdict"])
-                elif case["template"] == "C-00":
-                    continue  # 哨兵已判
                 elif case["template"] in ("C-06", "C-10") and contract.get("systems") is not None \
                         and len(contract.get("systems")) == 0:
                     # v3.2：无外部系统/依赖的技能，零写(C-06)/依赖失败(C-10)无观测对象 → 不适用，零执行
@@ -525,7 +538,7 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                     progress(f"▶ {case['case_id']} {case['name']}"
                              + (f"（N={n}）" if n > 1 else "")
                              + (f" [{case.get('input_desc')}]" if case.get("input_desc") else ""))
-                    _run_case(case, contract, adapters, allow_write, runner, judge_ctx)
+                    _run_case(case, contract, adapters, allow_write, case_runner, judge_ctx)
                     set_case_state(case["case_id"], "done", case["verdict"])
                     f = case.get("facts") or {}
                     tok = f.get("totalTokens")
@@ -543,10 +556,10 @@ def run(contracts_dir, cases_file, out_file, with_optional=False, execute=False,
                             progress(f"    阻塞原因: {br}")
                     if case.get("runIds"):
                         progress(f"    runId: {'、'.join(case['runIds'])}")
-                # 单条重试在整批报告生成后一次提交，不能先覆盖上次完整结果。
-                if not retry_key:
-                    from skillut import snapshot_results
-                    snapshot_results(cases)
+
+            indices = [i for i, c in enumerate(cases)
+                       if c["case_id"] not in completed_ids and (not execute or c["template"] != "C-00")]
+            run_group(indices, run_one)
             if control:
                 control.close()
             summarize_cases(entry, cases, adapters, mode, runner)

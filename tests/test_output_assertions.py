@@ -14,7 +14,9 @@ class Replies:
         return {"run_id": "local-fixture"}
 
     def poll(self, run_id, timeout):
-        return {"status": "success", "content": json.dumps(next(self.rows), ensure_ascii=False),
+        row = next(self.rows)
+        content = row if isinstance(row, str) else json.dumps(row, ensure_ascii=False)
+        return {"status": "success", "content": content,
                 "duration_sec": 1, "total_tokens": 1}
 
 
@@ -30,6 +32,30 @@ def run(template, rules, outputs, *, defaults=None):
 
 
 class OutputAssertions(unittest.TestCase):
+    def test_final_json_after_incomplete_process_json(self):
+        trace = '<think>{"partial":</think><tool>{"id":1}</tool><tool_end>{}</tool_end>'
+        answer = '{"status":"blocked","orders":[]}'
+        rules = {"equals": {"status": "blocked", "orders": []}}
+        for reply in (answer, trace + answer, trace + '```json\n' + answer + '\n```'):
+            with self.subTest(reply=reply):
+                result = run("C-13", rules, [reply])
+                self.assertEqual(result["verdict"], "PASS", result["checks"])
+
+    def test_process_json_cannot_substitute_for_a_final_result(self):
+        trace = '<tool_end>```json\n{"orders":[]}\n```</tool_end>'
+        for mode in ("complete", "last"):
+            rules = {"output_selection": mode, "equals": {"orders": []}}
+            for reply in ("", "没有结果", '{"orders":[1]}', '<think>{"orders":[]}'):
+                with self.subTest(mode=mode, reply=reply):
+                    self.assertEqual(run("C-13", rules, [trace + reply])["verdict"], "FAIL")
+
+    def test_output_selection_is_scoped_to_the_final_reply(self):
+        reply = '<tool>{"orders":[0]}</tool>{"orders":[]}\n{"message":"done"}'
+        for mode, expected in (("complete", {"orders": []}), ("last", {"message": "done"})):
+            with self.subTest(mode=mode):
+                rules = {"output_selection": mode, "equals": expected}
+                self.assertEqual(run("C-13", rules, [reply])["verdict"], "PASS")
+
     def test_array_projection_scopes_text_to_one_value(self):
         rules = {"field_contains": {"issues.field": ["delivery", "address"]}}
         for values, ok in [(["delivery", "address"], False), (["delivery address"], True),

@@ -38,7 +38,7 @@
   .v-pending{background:#b45309}
   .verdict .vt{font-size:22px;font-weight:700}
   .verdict .vs{font-size:13.5px;opacity:.92;margin-top:4px}
-  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:16px 0 20px}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:13px;margin:16px 0 20px}
   .card{background:#f7f9fc;border:1px solid #e2e8f0;border-radius:6px;padding:14px 13px;text-align:center}
   .card .lbl{font-size:12.5px;color:#6b7280;margin-bottom:4px}
   .card .val{font-size:24px;font-weight:700;color:#1F4E79}
@@ -76,15 +76,14 @@
 </div>
 
 <div class="box">
-<b>怎么读这份报告：</b>先看上面的准出判定，再看三口径。<b>功能通过率</b>才是功能正确性；<b>冒烟通过率</b>只说明跑得起来；<b>可测覆盖率</b>说明有多少用例具备断言条件。
-BLOCKED 与 SKIP 不计入通过率，SMOKE 不等于功能通过。门禁为 PENDING 时不得视为达标。
+<b>功能通过率</b>表示通过用例在 PASS 和 FAIL 用例中的占比。<b>可测覆盖率</b>表示具备断言条件的用例占比。
+SMOKE 仅表示运行成功，不计入功能通过率。门禁为 PENDING 时不得视为达标。
 </div>
 
-<h2>一、三口径</h2>
+<h2>一、测试指标</h2>
 
 <div class="cards">
   <div class="card"><div class="lbl">功能通过率</div><div class="val">—</div><div class="unit">分母 0（PASS+FAIL）</div></div>
-  <div class="card"><div class="lbl">冒烟通过率</div><div class="val">—</div><div class="unit">不代表功能正确</div></div>
   <div class="card"><div class="lbl">可测覆盖率</div><div class="val">69.2%</div><div class="unit">9/13 条断言源齐备</div></div>
 </div>
 
@@ -220,7 +219,6 @@ BLOCKED 与 SKIP 不计入通过率，SMOKE 不等于功能通过。门禁为 PE
 <thead><tr><th style="width:190px">报告字段</th><th style="width:290px">来源（结果文件路径）</th><th>口径</th></tr></thead>
 <tbody>
 <tr><td>功能通过率</td><td><code>metrics.functional_pass_rate</code></td><td>PASS ÷ (PASS + FAIL)，分母为 0 时显示「—」而非 0%</td></tr>
-<tr><td>冒烟通过率</td><td><code>metrics.smoke_pass_rate</code></td><td>(PASS + SMOKE) ÷ (PASS + FAIL + SMOKE)</td></tr>
 <tr><td>可测覆盖率</td><td><code>testable_coverage[技能]</code></td><td>断言源已具备的适用用例数 ÷ 适用用例总数</td></tr>
 <tr><td>判定分布</td><td><code>metrics.counts</code></td><td>只统计 C-xx 用例，契约校验等非用例条目不入分母</td></tr>
 <tr><td>门禁状态</td><td><code>gates[技能].gates[]</code></td><td>MET / NOT_MET / PENDING 三态</td></tr>

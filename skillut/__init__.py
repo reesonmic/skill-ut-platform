@@ -7,7 +7,7 @@
 """
 __version__ = "0.2.0"
 # 谓词版本：重判审计用（方案 v3.1 §9.5⑤）。谓词变更须契约评审并更新此版本。
-PREDICATE_VERSION = "3.3.0-20261222"
+PREDICATE_VERSION = "3.3.1-20261229"
 
 # 实时执行日志：后台任务线程绑定 exec_id，progress 同时写入内存日志供 Web 轮询。
 import threading
@@ -40,9 +40,10 @@ def snapshot_results(cases):
         pass
 
 
-def set_log_context(exec_id, retry_key=None):
+def set_log_context(exec_id, retry_key=None, case_key=None):
     _local.exec_id = exec_id
     _local.retry_key = retry_key
+    _local.log_label = f"重试 {retry_key}" if retry_key else case_key
     if exec_id is not None:
         with _log_lock:
             _log_registry.setdefault(exec_id, [])
@@ -89,6 +90,12 @@ def set_case_state(case_id, status, verdict=None):
                      "t0": time.time() if status == "running" else None})
 
 
+def forget_execution(exec_id):
+    with _log_lock:
+        _case_registry.pop(exec_id, None)
+        _log_registry.pop(exec_id, None)
+
+
 def clear_cases(exec_id):
     with _log_lock:
         _case_registry.pop(exec_id, None)
@@ -103,8 +110,8 @@ def progress(msg):
     """实时进度输出（带时间戳，立即 flush）；绑定 exec_id 时同步写入内存日志。"""
     import datetime
     ts = datetime.datetime.now().strftime("%H:%M:%S")
-    retry_key = getattr(_local, "retry_key", None)
-    prefix = f"[重试 {retry_key}] " if retry_key else ""
+    label = getattr(_local, "log_label", None)
+    prefix = f"[{label}] " if label else ""
     line = f"[{ts}] {prefix}{msg}"
     print(line, flush=True)
     exec_id = getattr(_local, "exec_id", None)

@@ -103,8 +103,7 @@ class WebExecutionTest(unittest.TestCase):
         self.assertIn('new name', new['report_html'])
         self.assertIn('other', new['report_html'])
 
-    def start_write_run(self, pause_at, tables=None):
-        # 第一次失败，另一条通过。可在批次内或重试期间阻塞轮询。
+    def prepare_write_cases(self, tables):
         keys = [f'C-13#{i + 1}' for i in range(len(tables))] if tables else ['C-13#1', 'C-13#10']
         with self.app.app_context():
             contract = self.store.get_skill(self.sid)['contract']
@@ -117,6 +116,11 @@ class WebExecutionTest(unittest.TestCase):
                                               'employee': 'test'},
                      scenario={'expect': {'output_selection': 'last', 'equals': {'ok': True}}})
                 for i, key in enumerate(keys)])
+        return keys
+
+    def start_write_run(self, pause_at, tables=None):
+        # 第一次失败，另一条通过。可在批次内或重试期间阻塞轮询。
+        keys = self.prepare_write_cases(tables)
         started, release = threading.Event(), threading.Event()
 
         def poll(run_id, timeout):
@@ -131,7 +135,11 @@ class WebExecutionTest(unittest.TestCase):
         factory = patch('skillut.core.service.build_runner')
         runner = factory.start().return_value
         self.addCleanup(factory.stop)
-        runner.submit.side_effect = [{'run_id': str(i)} for i in range(1, len(keys) + 2)]
+        if tables:
+            # 独立资源可以同时提交，用例与回放编号的对应关系不依赖线程先后。
+            runner.submit.side_effect = lambda req: {'run_id': str(keys.index(req['case_id']) + 1)}
+        else:
+            runner.submit.side_effect = [{'run_id': str(i)} for i in range(1, len(keys) + 2)]
         runner.poll.side_effect = poll
         body = dict(skill_id=self.sid, case_keys=keys, mode='execute', runner='winnexo', allow_write=True)
         response = self.client.post('/api/executions', json=body)
@@ -139,6 +147,228 @@ class WebExecutionTest(unittest.TestCase):
         eid = response.json['exec_id']
         retry = dict(body, retry_of=eid, case_keys=keys[:1])
         return eid, retry, runner, started, release
+
+    def start_selected_batch(self, tables, path='/run', fail_once=None):
+        keys = self.prepare_write_cases(tables)
+        started = {key: threading.Event() for key in keys}
+        release = {key: threading.Event() for key in keys}
+        submissions = []
+
+        class Runner:
+            def submit(self, req):
+                key = req['case_id']
+                submissions.append((key, self))
+                return {'run_id': key}
+
+            def poll(self, key, timeout):
+                nonlocal fail_once
+                started[key].set()
+                if not release[key].wait(10):
+                    raise TimeoutError(key)
+                if fail_once == key:
+                    fail_once = None
+                    raise RuntimeError('simulated error')
+                return dict(run_id=key, status='success', total_tokens=10, content='{"ok":true}')
+
+        factory = patch('skillut.core.service.build_runner', side_effect=lambda *a, **kw: Runner())
+        factory.start()
+        self.addCleanup(factory.stop)
+        response = self.client.post(path, data=dict(
+            skill_id=self.sid, case_keys=keys, mode='execute', runner='winnexo', allow_write='on'))
+        self.assertEqual(response.status_code, 302)
+        eid = int(response.location.split('/')[-1])
+
+        def finish():
+            for event in release.values():
+                event.set()
+            self.wait_for_job(eid)
+
+        self.addCleanup(finish)
+        self.assertTrue(started[keys[0]].wait(5))
+        return eid, keys, submissions, started, release
+
+    def run_pending(self, eid, key):
+        response = self.client.post(f'/api/executions/{eid}/run-case', json={'case_id': key})
+        self.assertEqual(response.status_code, 202, response.json)
+        self.assertEqual(response.json['exec_id'], eid)
+
+    def test_selected_cases_fill_configured_limit_and_adapt_to_changes(self):
+        def save(limit):
+            self.assertEqual(self.client.post('/config/retries', data={'retry_limit': limit}).status_code, 303)
+
+        save(2)
+        eid, keys, _, started, release = self.start_selected_batch(
+            ['a', 'b', 'c', 'd', 'e'], path=f'/skills/{self.sid}/run')
+        first, second, third, fourth, fifth = keys
+        self.assertTrue(started[second].wait(5))
+        self.assertFalse(started[third].is_set())
+        release[second].set()
+        self.assertTrue(started[third].wait(5))
+        self.assertFalse(started[fourth].is_set())
+        progress = self.client.get(f'/executions/{eid}/cases').json
+        self.assertEqual(progress['active_count'], 2)
+        self.assertEqual(progress['cases'][3]['auto_wait'], 'limit')
+        save(3)
+        self.assertTrue(started[fourth].wait(5))
+        save(1)
+        release[third].set()
+        release[fourth].set()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            data = self.client.get(f'/executions/{eid}/cases').json
+            if data['active_count'] == 1:
+                break
+            time.sleep(.01)
+        self.assertEqual(data['active_count'], 1)
+        self.assertEqual(data['cases'][0]['status'], 'running')
+        self.assertFalse(started[fifth].is_set())
+        release[first].set()
+        self.assertTrue(started[fifth].wait(5))
+        release[fifth].set()
+        self.assertEqual(self.wait_for_job(eid)['metrics']['counts']['PASS'], 5)
+
+    def test_auto_fills_three_slots_and_manual_priority_preserves_report_order(self):
+        eid, keys, submissions, started, release = self.start_selected_batch(['a', 'b', 'c', 'd', 'e'])
+        first, second, third, fourth, fifth = keys
+        self.assertTrue(started[second].wait(5))
+        self.assertTrue(started[third].wait(5))
+        self.assertEqual(len({runner for _, runner in submissions}), 3)
+        url = f'/api/executions/{eid}/run-case'
+        rows = self.client.get(f'/executions/{eid}/cases').json['cases']
+        self.assertEqual([row['can_execute'] for row in rows], [False] * 3 + [True] * 2)
+        with self.app.app_context():
+            self.store.add_case(self.sid, dict(case_id='C-13#99', template='C-13'))
+        for body in ({'case_id': first}, {'case_id': 'C-13#99'}, {'case_id': fourth, 'allow_write': True}):
+            self.assertIn(self.client.post(url, json=body).status_code, (400, 409))
+        self.run_pending(eid, fifth)
+        rows = self.client.get(f'/executions/{eid}/cases').json['cases']
+        self.assertEqual(sum(c['status'] == 'running' for c in rows), 3)
+        self.assertEqual(rows[4]['manual_state'], 'queued')
+        self.assertEqual(rows[4]['manual_wait'], 'limit')
+        self.assertEqual(self.client.post(url, json={'case_id': fifth}).status_code, 409)
+        release[third].set()
+        self.assertTrue(started[fifth].wait(5))
+        self.assertEqual(self.client.post(url, json={'case_id': third}).status_code, 409)
+        self.assertFalse(started[fourth].is_set())
+        for event in release.values():
+            event.set()
+        result = self.wait_for_job(eid)
+        self.assertCountEqual([key for key, _ in submissions], keys)
+        self.assertEqual([c['case_id'] for c in result['results']], keys)
+        self.assertEqual(result['metrics']['counts']['PASS'], len(keys))
+        self.assertEqual(result['token_total'], 10 * len(keys))
+        self.assertTrue(result['report_html'])
+        self.assertEqual(len(self.client.get('/api/executions').json['executions']), 1)
+
+    def test_auto_bypasses_conflict_and_stop_only_affects_target(self):
+        eid, keys, submissions, started, release = self.start_selected_batch(['orders', 'orders', 'users'])
+        auto, conflict, independent = keys
+        self.assertTrue(started[independent].wait(5))
+        self.assertFalse(started[conflict].is_set())
+        rows = self.client.get(f'/executions/{eid}/cases').json['cases']
+        self.assertEqual(rows[1]['auto_wait'], 'resource')
+        self.run_pending(eid, conflict)
+        rows = self.client.get(f'/executions/{eid}/cases').json['cases']
+        self.assertEqual(rows[1]['manual_wait'], 'resource')
+        self.assertFalse(started[conflict].is_set())
+        stop = self.client.post(f'/api/executions/{eid}/stop', json={'case_id': independent})
+        self.assertEqual(stop.status_code, 202)
+        release[independent].set()
+        release[auto].set()
+        self.assertTrue(started[conflict].wait(5))
+        release[conflict].set()
+        result = self.wait_for_job(eid)
+        self.assertEqual([c['verdict'] for c in result['results']], ['PASS', 'PASS', 'SKIP'])
+        self.assertEqual(result['results'][2]['block_kind'], 'user_stop')
+        self.assertEqual(len(submissions), 3)
+
+    def test_stop_all_skips_pending_manual_execution(self):
+        eid, keys, submissions, started, release = self.start_selected_batch(['a', 'b', 'c', 'd', 'e'])
+        for key in keys[1:3]:
+            self.assertTrue(started[key].wait(5))
+        self.run_pending(eid, keys[-1])
+        self.assertEqual(self.client.post(f'/api/executions/{eid}/stop', json={'all': True}).status_code, 202)
+        for event in release.values():
+            event.set()
+        result = self.wait_for_job(eid)
+        self.assertEqual(result['status'], 'stopped')
+        self.assertFalse(any(started[key].is_set() for key in keys[3:]))
+        self.assertEqual(len(submissions), 3)
+        self.assertTrue(all(c.get('block_kind') == 'user_stop' for c in result['results']))
+
+    def test_cancel_priority_restores_order_and_never_stops_a_started_case(self):
+        self.jobs.set_retry_limit(1)
+        eid, keys, _, started, release = self.start_selected_batch(['a', 'b', 'c', 'd'])
+        first, second, third, last = keys
+        self.run_pending(eid, third)
+        url = f'/api/executions/{eid}/stop'
+        cancel = {'case_id': third, 'queued_only': True}
+        self.assertEqual(self.client.post(url, json=cancel).status_code, 202)
+        rows = self.client.get(f'/executions/{eid}/cases').json['cases']
+        self.assertTrue(rows[2]['can_execute'])
+        self.assertNotIn('manual_state', rows[2])
+        release[first].set()
+        self.assertTrue(started[second].wait(5))
+        self.assertFalse(started[third].is_set())
+        release[second].set()
+        self.assertTrue(started[third].wait(5))
+        self.assertFalse(started[last].is_set())
+        self.assertEqual(self.client.post(url, json=cancel).status_code, 409)
+        release[third].set()
+        release[last].set()
+        self.assertEqual(self.wait_for_job(eid)['metrics']['counts']['PASS'], 4)
+
+    def test_auto_manual_and_retry_share_limit_across_batches(self):
+        tables = ['a', 'b', 'c', 'd', 'e']
+        old, retry, _, _, _ = self.start_write_run(None, tables)
+        self.wait_for_job(old)
+        eid, keys, _, started, release = self.start_selected_batch(tables)
+        for key in keys[1:3]:
+            self.assertTrue(started[key].wait(5))
+        self.run_pending(eid, keys[4])
+        release[keys[2]].set()
+        self.assertTrue(started[keys[4]].wait(5))
+        retry['case_keys'] = [keys[3]]
+        self.assertEqual(self.client.post('/api/executions', json=retry).status_code, 200)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            progress = self.client.get(f'/executions/{old}/cases').json
+            if progress['cases'][3].get('retry_wait') == 'limit':
+                break
+            time.sleep(.01)
+        self.assertEqual(progress['active_count'], 3)
+        self.assertEqual(progress['cases'][3]['retry_wait'], 'limit')
+        self.assertFalse(started[keys[3]].is_set())
+        release[keys[1]].set()
+        self.assertTrue(started[keys[3]].wait(5))
+        release[keys[3]].set()
+        self.assertEqual(self.wait_for_job(old)['results'][3]['runIds'], [keys[3]])
+        for event in release.values():
+            event.set()
+        self.assertEqual(self.wait_for_job(eid)['metrics']['counts']['PASS'], len(tables))
+
+    def test_parallel_exception_can_retry_after_result_without_restarting_batch(self):
+        eid, keys, submissions, _, release = self.start_selected_batch(['a', 'b'], fail_once='C-13#2')
+        release[keys[1]].set()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            row = self.client.get(f'/executions/{eid}/cases').json['cases'][1]
+            if row['status'] == 'done' and not row['retry_busy']:
+                break
+            time.sleep(.01)
+        self.assertEqual(row['verdict'], 'ENV_BLOCKED')
+        self.assertFalse(row['can_execute'])
+        response = self.client.post('/api/executions', json=dict(
+            retry_of=eid, skill_id=self.sid, mode='execute', runner='winnexo',
+            allow_write=True, case_keys=keys[1:]))
+        self.assertEqual(response.json['exec_id'], eid)
+        for event in release.values():
+            event.set()
+        result = self.wait_for_job(eid)
+        self.assertEqual(result['metrics']['counts']['PASS'], 2)
+        self.assertCountEqual([key for key, _ in submissions], keys + keys[1:])
+        self.assertEqual(self.client.post(f'/api/executions/{eid}/run-case',
+                                          json={'case_id': keys[1]}).status_code, 409)
 
     def start_retries(self, tables, fail_at=None):
         eid, retry, runner, _, _ = self.start_write_run(None, tables)
@@ -504,3 +734,48 @@ class WebExecutionTest(unittest.TestCase):
             self.assertEqual(self.store.get_execution(old['id'])['status'], 'blocked')
             self.assertEqual(len(self.store.list_cases(self.sid)), 1)
             self.assertTrue(self.store.get_skill(self.sid)['contract']['reviewed'])
+
+    def test_delete_execution_keeps_skill_cases_and_filter(self):
+        from skillut.core.case_output import save_reply, read_reply
+        from skillut.core.service import RUNS_DIR
+        result = self.submit('dry-run')
+        eid = result['id']
+        case = result['results'][0]
+        save_reply(RUNS_DIR, eid, case, '本地回复')
+        with self.app.app_context():
+            self.store.append_log(eid, 'test')
+        listing = f'/executions?skill={self.sid}'
+        url = f'/executions/{eid}/delete?skill={self.sid}'
+        self.assertIn(url, self.client.get(listing).text)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        with self.client.session_transaction() as session:
+            form = dict(token=session['delete_token'])
+        response = self.client.post(url, data=form)
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.location, listing)
+        self.assertEqual(self.client.post(url, data=form).status_code, 404)
+        self.assertEqual(self.client.get(f'/executions/{eid}').status_code, 404)
+        self.assertFalse(read_reply(RUNS_DIR, eid, case)[1])
+        with self.app.app_context():
+            self.assertEqual(self.store.get_log_lines(eid), [])
+            self.assertEqual(len(self.store.list_cases(self.sid)), 1)
+            self.assertIsNotNone(self.store.get_skill(self.sid))
+
+    def test_delete_rejects_busy_execution(self):
+        with self.app.app_context():
+            eid = self.store.create_execution(self.sid, 'execute', False, [])
+        url = f'/executions/{eid}/delete'
+        self.assertNotIn(url, self.client.get('/executions').text)
+        with self.client.session_transaction() as session:
+            form = dict(token=session['delete_token'])
+        for status in ('pending', 'running'):
+            with self.app.app_context():
+                self.store.update_execution(eid, status=status)
+            self.assertEqual(self.client.post(url, data=form).status_code, 409)
+        with self.app.app_context():
+            self.store.update_execution(eid, status='done')
+        with patch.dict(self.jobs._jobs, {eid: object()}):
+            self.assertEqual(self.client.post(url, data=form).status_code, 409)
+        with self.app.app_context():
+            self.assertEqual(self.store.get_execution(eid)['status'], 'done')

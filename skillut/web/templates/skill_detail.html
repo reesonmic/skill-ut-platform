@@ -32,7 +32,8 @@
       <span role="status" id="deleteStatus"></span>
       <button type="button" id="deleteSelected" class="btn btn-sm btn-danger" style="margin-left:auto" disabled>批量删除</button>
     </div>
-    <table>
+    <div class="case-table-scroll">
+    <table class="case-table">
       <tr><th style="width:34px"><input type="checkbox" id="checkAll" style="width:auto" checked onclick="setAll(this.checked)"></th>
           <th>用例</th><th>名称</th><th>必/选</th><th>来源</th><th>依赖</th><th>操作</th></tr>
       {% for c in cases %}
@@ -40,15 +41,18 @@
         <td><input type="checkbox" name="case_keys" value="{{ c.case_key }}" class="case-check" data-case-id="{{ c.id }}" data-name="{{ c.name or '' }}" style="width:auto" checked onchange="syncCount()"></td>
         <td><code>{{ c.case_key }}</code></td><td>{{ c.name }}</td><td>{{ c.level }}</td>
         <td>{{ c.origin }}</td><td>{{ c.sources|join(',') }}</td>
-        <td><a class="btn btn-sm" href="{{ url_for('case_detail', case_id=c.id) }}">详情</a>
+        <td><div class="case-actions">
+            <a class="btn btn-sm" href="{{ url_for('case_detail', case_id=c.id) }}">详情</a>
             <a class="btn btn-sm btn-gray" href="{{ url_for('case_edit', case_id=c.id) }}">编辑</a>
-            <button type="button" class="btn btn-sm btn-danger" onclick="showDelete([this.closest('tr').querySelector('.case-check')])">删除</button></td>
+            <button type="button" class="btn btn-sm btn-danger" onclick="showDelete([this.closest('tr').querySelector('.case-check')])">删除</button>
+        </div></td>
       </tr>
       {% endfor %}
       <tr id="emptyCases" {% if cases %}hidden{% endif %}><td colspan="7" class="muted">暂无用例</td></tr>
     </table>
+    </div>
     <p><button class="btn" id="runSelected" type="submit">▶ 执行选中用例</button>
-       <span class="muted">长任务后台运行，跳转执行页看进度；环境哨兵 C-00 会自动先行</span></p>
+       <span class="muted">自动并行执行，全局最多 {{ retry_limit }} 条。环境哨兵 C-00 会先执行。</span></p>
   </form>
 </div>
 
@@ -66,6 +70,12 @@
 </div>
 
 <style>
+  .case-table-scroll {overflow-x:auto}
+  .case-table th, .case-table td {white-space:nowrap;vertical-align:middle}
+  .case-table td:nth-child(3) {width:100%;min-width:14em;white-space:normal;overflow-wrap:anywhere}
+  .case-table th:last-child {text-align:center}
+  .case-actions {display:flex;align-items:center;justify-content:center;gap:6px}
+  .case-actions .btn {flex:none;font-family:inherit;line-height:20px;padding:3px 10px}
   #runform button:disabled, #deleteDialog button:disabled {opacity:.5;cursor:not-allowed}
   #deleteDialog {width:min(480px,92vw);border:0;border-radius:8px;padding:22px;color:inherit;box-shadow:0 12px 48px #0003}
   #deleteDialog::backdrop {background:#0f172a66}

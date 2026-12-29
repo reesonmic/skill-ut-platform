@@ -65,11 +65,10 @@ def _frontmatter(text):
 
 def _version(fm):
     metadata = fm.get("metadata")
-    value = fm.get("version")
-    if value is None and isinstance(metadata, dict):
-        value = metadata.get("version")
-    if type(value) in (str, int, float):
-        return str(value).strip() or None
+    for fields in (fm, metadata):
+        value = fields.get("version") if isinstance(fields, dict) else None
+        if type(value) in (str, int, float) and str(value).strip():
+            return str(value).strip()
     return None
 
 

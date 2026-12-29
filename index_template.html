@@ -37,13 +37,12 @@
 <div class="page">
 
 <h1>Skill 单元测试平台 · 报告总览</h1>
-<div class="sub">契约驱动 · 12 条通用用例 · 三口径五判定 · 6 条准出门禁</div>
+<div class="sub">契约驱动 · 12 条通用用例 · 6 条准出门禁</div>
 <div class="meta">生成时间 {{GENERATED_AT}}　|　执行模式 {{MODE}}　|　判定口径依据《Skill 单元测试通用方案》第九章</div>
 
 <div class="box warn">
-<b>读表纪律：</b>功能通过率才是功能正确性（分母仅 PASS+FAIL）；冒烟通过率只说明跑得起来；
-可测覆盖率说明断言条件齐备程度。BLOCKED/SKIP 不计入通过率；门禁 PENDING 不得视为达标；
-dry-run / mock 模式一律不允许准出。
+功能通过率仅统计 PASS 和 FAIL 用例。可测覆盖率表示具备断言条件的用例占比。
+门禁为 PENDING 时不得视为达标。dry-run 和 mock 模式均不允许准出。
 </div>
 
 <div class="cards">
@@ -55,7 +54,7 @@ dry-run / mock 模式一律不允许准出。
 
 <h2>技能明细</h2>
 <table>
-<thead><tr><th>技能</th><th class="center">类别</th><th class="center">用例数</th><th class="center">功能通过率</th><th class="center">冒烟通过率</th><th class="center">可测覆盖率</th><th class="center">门禁</th><th class="center">FAIL / BLOCKED</th></tr></thead>
+<thead><tr><th>技能</th><th class="center">类别</th><th class="center">用例数</th><th class="center">功能通过率</th><th class="center">可测覆盖率</th><th class="center">门禁</th><th class="center">FAIL / BLOCKED</th></tr></thead>
 <tbody>
 {{ROWS}}
 </tbody>

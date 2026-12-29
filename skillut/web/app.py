@@ -252,12 +252,31 @@ def create_app(service=None, *, database_uri=None):
     @login_required
     def executions():
         skill_id = request.args.get("skill", type=int)
+        if "delete_token" not in session:
+            session["delete_token"] = secrets.token_urlsafe(32)
         execs = S().list_executions(skill_id, limit=100)
         smap = {s["id"]: s for s in S().list_skills()}
         for e in execs:
             e["skill_name"] = smap.get(e["skill_id"], {}).get("name", e["skill_id"])
+            e["busy"] = e["status"] in ("pending", "running", "queued") or jobs.is_running(e["id"])
         skill = S().get_skill(skill_id) if skill_id else None
         return render_template("executions.html", execs=execs, skill=skill, skill_id=skill_id)
+
+    @app.post("/executions/<int:exec_id>/delete")
+    @login_required
+    def execution_delete(exec_id):
+        token = session.get("delete_token")
+        if not token or not secrets.compare_digest(token.encode(), request.form.get("token", "").encode()):
+            abort(403, "请刷新执行记录页后重试")
+        try:
+            jobs.delete_execution(exec_id)
+        except LookupError:
+            abort(404, "执行记录不存在")
+        except ValueError as exc:
+            abort(409, str(exc))
+        except OSError:
+            abort(500, "记录已删除，但本地回复文件清理失败，请检查文件权限。")
+        return redirect(url_for("executions", skill=request.args.get("skill", type=int)), code=303)
 
     @app.route("/executions/<int:exec_id>")
     @login_required
@@ -279,7 +298,7 @@ def create_app(service=None, *, database_uri=None):
         review_json = json.dumps(skill["contract"], ensure_ascii=False, indent=2) if review_keys else None
         return render_template("execution_detail.html", e=e, skill=skill, review_keys=review_keys,
                                review_json=review_json, retry_runner=S().retry_runner(e), retry_in_place=True,
-                               running=running, resume=resume, resume_error=resume_error)
+                               running=running, resume=resume, resume_error=resume_error, manual_execution=True)
 
     @app.post("/executions/<int:exec_id>/review-run")
     @login_required
@@ -384,7 +403,7 @@ def create_app(service=None, *, database_uri=None):
     def config_retries():
         limit = request.form.get("retry_limit", type=int)
         if not limit or limit < 1:
-            abort(400, "重试并发数必须是正整数")
+            abort(400, "用例并发数必须是正整数")
         S().store.set_setting("retry_limit", limit)
         jobs.set_retry_limit(limit)
         return redirect(url_for("config", _anchor="retries"), code=303)

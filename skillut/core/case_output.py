@@ -3,14 +3,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import tempfile
 
-
-def final_reply(content):
-    # 会话将过程标签和最终回复串在同一个 content 里。
-    text = re.split(r'</(?:think|tool|tool_end)>', content or '')[-1]
-    return re.split(r'<(?:think|tool|tool_end)\b', text, maxsplit=1)[0].strip()
+from ..facts import final_reply
 
 
 def _path(root, exec_id, case):
@@ -28,6 +23,12 @@ def save_reply(root, exec_id, case, content):
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         tmp.write(reply.encode())
     os.replace(tmp.name, path)
+
+
+def delete_replies(root, exec_id, results):
+    for case in results:
+        if isinstance(case, dict) and case.get("case_id"):
+            _path(root, exec_id, case).unlink(missing_ok=True)
 
 
 def read_reply(root, exec_id, case):

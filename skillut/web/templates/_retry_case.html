@@ -5,7 +5,7 @@
   #retryDialog h2 {margin:0;overflow-wrap:anywhere}
   #retryName {margin:6px 0;color:#475569;overflow-wrap:anywhere}
   #retryError {color:#b91c1c}
-  #retryDialog button:disabled, [data-retry-case]:disabled {opacity:.5;cursor:not-allowed}
+  #retryDialog button:disabled {opacity:.5;cursor:not-allowed}
 </style>
 <dialog id="retryDialog" aria-labelledby="retryTitle">
   <form id="retryForm">
@@ -13,7 +13,7 @@
     <p id="retryName"></p>
     <p>按当前用例和契约重试这一条。新结果将替换执行 #{{ e.id }} 中该用例的结果，并更新本轮统计和报告。其他用例的结果保持不变。</p>
     {% if retry_limit %}
-    <p class="muted">最多同时重试 <span id="retryLimit">{{ retry_limit }}</span> 条。原批次未结束、并发已满或写入同一资源时，重试会自动排队。停止重试或未取得判定时保留原结果。</p>
+    <p class="muted">执行和重试共用 <span id="retryLimit">{{ retry_limit }}</span> 个并发名额。原批次未结束、并发已满或写入同一资源时，重试会自动排队。停止重试或未取得判定时保留原结果。</p>
     {% else %}
     <p class="muted">本轮仍在运行时，重试会排在当前队列之后。若重试停止或未取得判定，将保留原结果。</p>
     {% endif %}

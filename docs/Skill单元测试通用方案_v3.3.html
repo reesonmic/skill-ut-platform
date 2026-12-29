@@ -670,7 +670,7 @@ cleanup:
 <tr><td>「选」类用例开关生效</td><td class="center"><span class="tag t-v">通过</span></td><td>不带 <code>--with-optional</code> 时 30 条，带上 31 条，差的正是 W 类的 C-09（矩阵标「选」）</td></tr>
 <tr><td>不合规契约被拦住</td><td class="center"><span class="tag t-v">通过</span></td><td>第 4 份契约判 FAIL 并列出 4 项缺陷（class 与 side_effect 不自洽、file 缺 file_patterns、缺越权员工、enum 缺 values），<b>不生成任何用例</b></td></tr>
 <tr><td>执行安全闸门</td><td class="center"><span class="tag t-v">通过</span></td><td>即使同时给 <code>--execute --allow-write</code>，标记为演示件的契约仍全部 SKIP，<b>未真实提交任何技能、零 token 消耗</b></td></tr>
-<tr><td>三口径统计（第九章）</td><td class="center"><span class="tag t-v">通过</span></td><td>dry-run 下功能通过率分母为 0，输出「—」而不是 0%，不制造假数字；可测覆盖率真实算出：只读样板 <b>83.3%</b>（5/6）、写入样板 <b>69.2%</b>（9/13）、编排样板 <b>66.7%</b>（8/12）</td></tr>
+<tr><td>测试指标统计（第九章）</td><td class="center"><span class="tag t-v">通过</span></td><td>dry-run 下功能通过率分母为 0，输出「—」而不是 0%，不制造假数字；可测覆盖率真实算出：只读样板 <b>83.3%</b>（5/6）、写入样板 <b>69.2%</b>（9/13）、编排样板 <b>66.7%</b>（8/12）</td></tr>
 <tr><td>准出门禁三态（第九章）</td><td class="center"><span class="tag t-v">通过</span></td><td>三个样板技能门禁均为 <b>PENDING、不允许准出</b>（未执行不得视为达标）；不合规契约为 <b>NOT_MET</b>。契约校验的 FAIL 不进功能通过率分母</td></tr>
 <tr><td>X 源断言可执行性</td><td class="center"><span class="tag t-b">阻塞</span></td><td>目前仅 Filesystem 适配器可用；CRM / Dataphin / Jira / KnowledgeBase 四个适配器如实返回不可用，相关用例判 BLOCKED</td></tr>
 </tbody>
@@ -691,7 +691,7 @@ cleanup:
 <tr><td class="center"><span class="tag t-u">BLOCKED</span></td><td>断言源取不到数（通道未通、快照缺失），无法判断对错</td><td><b>不计入通过率</b>，单独统计</td><td>升级为环境阻塞项，不算技能缺陷</td></tr>
 <tr><td class="center"><span class="tag t-u">ENV_BLOCKED</span></td><td><b>v3.1 新增</b>：环境哨兵（C-00）不通过——技能未在会话执行，或执行了但产不出完整领域结果（平台侧依赖故障）。后续功能用例不执行直接记此判定</td><td><b>不计入通过率</b>，单独统计</td><td>转平台/环境缺陷单；与技能 FAIL 严格分离。会话可用性类阻塞可换会话重提一次（重提须留痕）</td></tr>
 <tr><td class="center"><span class="tag t-n">SKIP</span></td><td>前置未满足：契约未填、写类未授权、用例不适用</td><td><b>不计入通过率</b>，单独统计</td><td>补前置后重跑</td></tr>
-<tr><td class="center"><span class="tag t-o">SMOKE</span></td><td>只有运行态（A 源）通过，功能正确性未验证</td><td>只进冒烟通过率</td><td><b>不得据此宣称功能通过</b></td></tr>
+<tr><td class="center"><span class="tag t-o">SMOKE</span></td><td>只有运行态（A 源）通过，功能正确性未验证</td><td>不计入通过率，单独统计</td><td><b>不得据此宣称功能通过</b></td></tr>
 <tr><td class="center"><span class="tag t-g">PLAN</span></td><td>dry-run 仅展开用例，未真实执行（v3.3 标注）</td><td>不计入通过率</td><td>验证用例物化，不能视为通过</td></tr>
 </tbody>
 </table>
@@ -700,18 +700,15 @@ cleanup:
 <b>三条铁律（v3.1）：</b>BLOCKED 不等于 PASS；ENV_BLOCKED 不等于 FAIL（环境缺陷不是技能缺陷）；SMOKE 不等于 PASS。把「没测出来」「环境坏了」「只测了跑没跑完」混进通过率或混进技能缺陷，是测试报告失真的最常见形式——不是故意造假，而是口径没定清楚。
 </div>
 
-<h3>9.2 三个口径（分母写死，不允许含糊）</h3>
+<h3>9.2 功能通过率与可测覆盖率</h3>
 
 <pre><code>功能通过率 = PASS ÷ (PASS + FAIL)
              分母只含「断言源齐备且判出结果」的用例
 
-冒烟通过率 = (PASS + SMOKE) ÷ (PASS + FAIL + SMOKE)
-             衡量「跑得起来」，不代表功能正确
-
 可测覆盖率 = 断言源已具备的适用用例数 ÷ 该技能适用用例总数
              衡量「测得了多少」，不是「测过了多少」</code></pre>
 
-<p>三个口径必须同时出现在报告里。举例说明为什么：某写入技能适用 10 条用例，其中 6 条只依赖运行态、4 条依赖外部快照。若通道未通，结果是 6 条 SMOKE、4 条 BLOCKED——<b>功能通过率无意义（分母为 0）、冒烟通过率 100%、可测覆盖率 60%</b>。只看冒烟通过率会误判为「全通过」，三个一起看才看得清真实处境。</p>
+<p>例如，某写入技能有 10 条适用用例，其中 6 条只验证了运行状态，判定为 SMOKE，另有 4 条因缺少外部快照而判定为 BLOCKED。此时<b>可测覆盖率为 60%</b>。由于没有 PASS 或 FAIL 用例，<b>功能通过率显示「—」</b>。</p>
 
 <h3>9.3 准出门禁：独立于通过率的一票否决</h3>
 
@@ -796,7 +793,7 @@ cleanup:
 <table>
 <thead><tr><th style="width:190px">产物</th><th style="width:230px">作用</th><th>要点</th></tr></thead>
 <tbody>
-<tr><td><code>report_template.html</code></td><td>单技能报告模板（10 节 + 附录）</td><td>结论前置 → 三口径 → 门禁 → 用例明细 → 失败与阻塞 → 副作用台账 → 成本 → 环境 → 清理 → 签署</td></tr>
+<tr><td><code>report_template.html</code></td><td>单技能报告模板（10 节 + 附录）</td><td>结论前置 → 测试指标 → 门禁 → 用例明细 → 失败与阻塞 → 副作用台账 → 成本 → 环境 → 清理 → 签署</td></tr>
 <tr><td><code>render_report.py</code></td><td>从结果文件渲染报告</td><td>直接复用框架的口径函数，不另算一套；占位符未填满即报错，防止残缺报告流出</td></tr>
 <tr><td>结构样例</td><td>展示报告长什么样</td><td>由 dry-run 真实输出渲染，顶部明确标注未真实执行技能</td></tr>
 </tbody>
@@ -986,7 +983,7 @@ C-00 环境哨兵、C-04 client-token 幂等、C-05 员工白名单越权测的�
 </table>
 
 <div class="ok">
-<b>一句话概括整份方案：</b>用一份人工契约补上平台不给的输入输出定义，用一套通用用例模板覆盖五类技能，用可复用的系统适配器做事实断言，用三口径五判定防止「测不了被当成没问题」。<br>
+<b>一句话概括整份方案：</b>用一份人工契约补上平台不给的输入输出定义，用一套通用用例模板覆盖五类技能，用可复用的系统适配器做事实断言，分别呈现功能通过率、可测覆盖率和各类用例判定。<br>
 技能作者只写契约，不写用例；断言代码随系统数增长，不随技能数增长。<b>先做 S1+S2 这 20 次执行，就能拿到第一份可信报告。</b>
 </div>
 

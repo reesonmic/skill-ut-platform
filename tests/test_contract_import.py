@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from skillut.core import service
-from skillut.core.store import Store
+from skillut.web import create_app
 
 
 class ContractImportTest(unittest.TestCase):
@@ -12,8 +12,13 @@ class ContractImportTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        with patch.object(service, 'SKILLS_DIR', str(self.root)):
-            self.svc = service.Service(Store(str(self.root / 'test.db')))
+        with patch.object(service, 'SKILLS_DIR', str(self.root)), patch.object(service, 'build_gitstore') as git:
+            git.return_value.enabled = False
+            app = create_app(database_uri='sqlite:///:memory:')
+        context = app.app_context()
+        context.push()
+        self.addCleanup(context.pop)
+        self.svc = app.extensions['svc']
 
     def package(self, code, version='1'):
         (self.root / 'SKILL.md').write_text(

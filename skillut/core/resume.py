@@ -1,6 +1,7 @@
 """断点以用例编号匹配。已拿到的运行编号只重新查询，不重复提交。"""
 import hashlib
 import json
+import threading
 from dataclasses import dataclass
 
 from skillut import cancellation, progress
@@ -102,11 +103,13 @@ def plan_resume(execution, store, to_case):
 class CheckpointRunner:
     """按提交顺序保存每次运行，重复用例（如 C-12）从已有会话重新取证。"""
 
-    def __init__(self, runner, checkpoint, save):
+    def __init__(self, runner, checkpoint, save, lock=None):
         self.runner = runner
         self.checkpoint = checkpoint
         self.save = save
-        self.existing = {key: list(ids) for key, ids in checkpoint["sessions"].items()}
+        self.lock = lock or threading.Lock()
+        with self.lock:
+            self.existing = {key: list(ids) for key, ids in checkpoint["sessions"].items()}
 
     def __getattr__(self, name):
         return getattr(self.runner, name)
@@ -120,8 +123,9 @@ class CheckpointRunner:
             return {"run_id": run_id, "rejected": False, "submit_sec": 0}
         result = self.runner.submit(req)
         if result.get("run_id"):
-            self.checkpoint["sessions"].setdefault(key, []).append(result["run_id"])
-            self.save()
+            with self.lock:
+                self.checkpoint["sessions"].setdefault(key, []).append(result["run_id"])
+                self.save()
         elif transport_error(result.get("error_code")):
             cancellation.checkpoint()
             raise Paused(f"{key} 发送失败，已暂停后续用例。请检查网络和登录状态后继续。")
@@ -130,8 +134,9 @@ class CheckpointRunner:
     def poll(self, run_id, timeout_sec):
         result = self.runner.poll(run_id, timeout_sec)
         if result.get("run_id") and result["run_id"] != run_id:
-            self.checkpoint["sessions"][self.key][-1] = result["run_id"]
-            self.save()
+            with self.lock:
+                self.checkpoint["sessions"][self.key][-1] = result["run_id"]
+                self.save()
         if transport_error(result.get("error_code")):
             cancellation.checkpoint()
             raise Paused(f"{self.key} 查询中断，已保存会话。继续时将查询原会话。")

@@ -12,6 +12,12 @@ import re
 FENCED_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.S)
 
 
+def final_reply(content):
+    # 会话将过程标签和最终回复串在同一个 content 里。
+    text = re.split(r'</(?:think|tool|tool_end)>', content or '')[-1]
+    return re.split(r'<(?:think|tool|tool_end)\b', text, maxsplit=1)[0].strip()
+
+
 def _balanced_objects(text):
     """花括号配平扫描内嵌 JSON（尊重字符串与转义）。"""
     out = []
@@ -81,9 +87,9 @@ def extract_json_objects(text):
 def extract_skill_output(content, must_contain):
     """通用输出识别（断言规范 §1）：取含 must_contain 全部键的 JSON 对象（最后一个）。
 
-    明确排除 agent 叙述；无匹配 → None（输出缺失）。must_contain 为空时取最后一个对象。
+    只在最终回复中选取，缺失时不回退到过程或工具输出。must_contain 为空时取最后一个对象。
     """
-    objs = extract_json_objects(content)
+    objs = extract_json_objects(final_reply(content))
     if not objs:
         return None
     mc = set(must_contain or [])

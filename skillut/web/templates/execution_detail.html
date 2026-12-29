@@ -25,6 +25,9 @@
   .case-verdict{width:110px;text-align:right;flex-shrink:0}
   .case-chat{width:194px;flex-shrink:0;display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}
   .case-chat .btn{white-space:nowrap}
+  .case-chat button:disabled{opacity:.5;cursor:not-allowed}
+  #manualHint{margin:0 0 8px;font-size:13px;color:#475569}
+  #manualError{position:sticky;top:8px;z-index:1;margin:0 0 8px;padding:8px 10px;background:#fdf2f2;color:#b91c1c}
   #cases{overflow-x:auto}
   .case-row{min-width:720px}
 </style>
@@ -72,7 +75,10 @@
   <button type="button" class="btn btn-sm btn-danger" style="float:right;{% if not running %}display:none{% endif %}" id="stopAll">停止全部</button>
   {% endif %}
   <h2 style="margin-top:0">用例进度 <span id="casessummary" class="muted" style="font-size:12px" role="status"></span></h2>
-  {% if not retry_in_place %}
+  {% if manual_execution %}
+  <p id="manualHint" hidden>有空位时，系统会自动启动下一条可执行的用例。点击「执行」可优先安排该用例。写入同一资源的用例会依次执行。</p>
+  <p id="manualError" role="alert" hidden></p>
+  {% elif not retry_in_place %}
   <p class="muted">本轮重试功能需重启平台服务后使用。</p>
   {% endif %}
   <div id="cases"><p class="muted">加载中…</p></div>
@@ -101,6 +107,10 @@
   const CASES_URL = "{{ url_for('execution_cases', exec_id=e.id) }}";
   const CASE_DETAIL_URL = "{{ url_for('execution_case_detail', exec_id=e.id) }}";
   const LOG_URL = "{{ url_for('execution_log', exec_id=e.id) }}";
+  const runCaseUrl = {{ (url_for('api.exec_run_case', exec_id=e.id) if manual_execution else none)|tojson }};
+  const manualHint = document.getElementById('manualHint');
+  const manualError = document.getElementById('manualError');
+  const manualRequests = new Set();
   const logpre = document.getElementById('log');
   const badge = document.getElementById('status');
   const hint = document.getElementById('runhint');
@@ -108,9 +118,8 @@
   const summary = document.getElementById('casessummary');
   const retryLimit = document.getElementById('retryLimit');
   const waitReasons = {
-    batch: '原批次结束后自动重试',
-    limit: '已达到并发上限，有空位后自动重试',
-    resource: '其他用例正在写入相同资源，释放后自动重试'
+    limit: '已达到并发上限，有空位后自动执行',
+    resource: '其他用例正在写入相同资源，释放后自动执行'
   };
   const pendingResume = new Set({{ (resume.pending if resume and e.status != 'stopped' else [])|tojson }});
   let timer = null;
@@ -141,7 +150,38 @@
   {% include "_stop_execution.html" %}
   const stopUrl = {{ (url_for('api.exec_stop', exec_id=e.id) if config.EXECUTION_STOP_ENABLED else none) | tojson }};
   if (stopAll) stopAll.onclick = () => requestStop(stopAll, stopUrl, refresh);
+
+  async function requestManual(button) {
+    const cancel = button.hasAttribute('data-cancel-priority');
+    const key = decodeURIComponent(cancel ? button.dataset.cancelPriority : button.dataset.runCase);
+    const url = cancel ? stopUrl : runCaseUrl;
+    if (!url || button.disabled || manualRequests.has(key)) return;
+    manualRequests.add(key);
+    button.disabled = true;
+    button.textContent = '提交中…';
+    manualError.hidden = true;
+    try {
+      const response = await fetch(url, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(cancel ? {case_id:key, queued_only:true} : {case_id:key})
+      });
+      if (response.redirected) throw new Error('登录已失效，请重新登录。');
+      const result = await response.json();
+      if (!response.ok || (!cancel && result.exec_id !== {{ e.id|tojson }}))
+        throw new Error(result.error || '未能确认提交结果，请核对用例进度。');
+    } catch (error) {
+      const reason = error instanceof TypeError || error instanceof SyntaxError
+        ? '未能确认提交结果，请核对用例进度。' : error.message;
+      manualError.textContent = key + '　' + reason;
+      manualError.hidden = false;
+    } finally {
+      manualRequests.delete(key);
+      refresh();
+    }
+  }
   casesBox.addEventListener('click', event => {
+    const manual = event.target.closest('[data-run-case], [data-cancel-priority]');
+    if (manual) return requestManual(manual);
     const button = event.target.closest('[data-stop-case]');
     if (button) requestStop(button, stopUrl, refresh, decodeURIComponent(button.dataset.stopCase));
     const retry = event.target.closest('[data-retry-case]');
@@ -156,28 +196,32 @@
     return span.innerHTML.replaceAll('"', '&quot;');
   }
 
-  function renderCases({cases: list, stopping, running, retry_limit: limit}) {
+  function renderCases({cases: list, stopping, running, retry_limit: limit, active_count: activeCount}) {
     if (limit && retryLimit) retryLimit.textContent = limit;
+    if (manualHint) manualHint.hidden = !running || !list?.some(c => c.can_execute || c.manual_state === 'queued');
     if (!list || !list.length) {
       summary.textContent = '';
       casesBox.innerHTML = '<p class="muted">暂无用例</p>';
       return;
     }
-    let done = 0, retrying = 0, queued = 0;
+    let done = 0, retrying = 0, queued = 0, prioritized = 0;
     const head = `<div class="case-row case-head"><span class="case-id">用例</span>`+
                  `<span class="case-name">名称</span><span class="bar" style="background:none">进度</span>`+
                  `<span class="case-pct">%</span><span class="case-dur">耗时</span>`+
                  `<span class="case-verdict">结果</span><span class="case-chat">操作</span></div>`;
     const rows = list.map(c => {
       let fill, vlabel, pct;
-      const waiting = c.retry_state === 'queued';
+      const manualQueue = c.manual_state === 'queued';
+      const waiting = manualQueue || c.retry_state === 'queued';
       const inRetry = c.retry_state === 'running';
       const active = inRetry || c.status === 'running';
-      const waitReason = waitReasons[c.retry_wait] || '等待自动重试';
+      const waitReason = manualQueue ? waitReasons[c.manual_wait] || '等待前置步骤完成'
+                                      : waitReasons[c.retry_wait] || '原批次结束后自动重试';
       if (waiting) {
-        queued++;
+        if (manualQueue) prioritized++;
+        else queued++;
         fill = '';
-        vlabel = `<span class="tag t-block" title="${waitReason}">待重试</span>`;
+        vlabel = `<span class="tag t-block" title="${waitReason}">${manualQueue ? '优先排队' : '待重试'}</span>`;
         pct = '0%';
       } else if (active) {
         if (inRetry) retrying++;
@@ -196,20 +240,26 @@
         pct = '100%';
       } else {
         fill = `<div class="bar-fill" style="width:0%"></div>`;
-        vlabel = `<span class="muted">等待</span>`;
+        const label = c.auto_wait === 'resource' ? '等待资源' : c.auto_wait === 'limit' ? '等待空位' : '等待';
+        vlabel = `<span class="muted" title="${waitReasons[c.auto_wait] || ''}">${label}</span>`;
         pct = '0%';
       }
       const dur = (c.duration_sec != null && !waiting) ? c.duration_sec + 's' : '—';
-      let actions = `<a class="btn btn-sm btn-gray" href="${CASE_DETAIL_URL}?key=${encodeURIComponent(c.case_id)}">详情</a>`;
-      const canRetry = canRetryCase(c) && !stopping?.all;
-      const retryTitle = !retryInPlace ? '重启平台服务后可重试' : waiting ? waitReason :
-                         canRetry ? '在本轮重试该用例' : '用例结束后可重试';
-      actions += `<button type="button" class="btn btn-sm" data-retry-case="${encodeURIComponent(c.case_id)}" ` +
-                 `title="${retryTitle}" ${canRetry ? '' : 'disabled'}>重试</button>`;
-      if (stopUrl && running && (active || (waiting && limit))) {
-        const busy = stopping?.all || stopping?.case_id === c.case_id || stopping?.case_ids?.includes(c.case_id);
+      const key = encodeURIComponent(c.case_id);
+      let actions = `<a class="btn btn-sm btn-gray" href="${CASE_DETAIL_URL}?key=${key}">详情</a>`;
+      const busy = stopping?.all || stopping?.case_id === c.case_id || stopping?.case_ids?.includes(c.case_id);
+      const sending = manualRequests.has(c.case_id);
+      if (manualQueue && stopUrl && runCaseUrl) {
+        actions += `<button type="button" class="btn btn-sm btn-gray" data-cancel-priority="${key}"
+                     title="取消优先执行，恢复原执行顺序" ${busy || sending ? 'disabled' : ''}>${sending ? '提交中…' : '取消优先'}</button>`;
+      } else if (stopUrl && running && (active || (c.retry_state === 'queued' && limit))) {
         const label = waiting ? '取消排队' : inRetry ? '停止重试' : '停止用例';
-        actions += `<button type="button" class="btn btn-sm btn-danger" data-stop-case="${encodeURIComponent(c.case_id)}" ${busy?'disabled':''}>${busy?'停止中…':label}</button>`;
+        actions += `<button type="button" class="btn btn-sm btn-danger" data-stop-case="${key}" ${busy?'disabled':''}>${busy?'停止中…':label}</button>`;
+      } else if (running && runCaseUrl && c.can_execute && !active && !waiting) {
+        actions += `<button type="button" class="btn btn-sm" data-run-case="${key}"
+                     title="按本轮配置优先执行" ${busy || sending ? 'disabled' : ''}>${sending ? '提交中…' : '执行'}</button>`;
+      } else if (canRetryCase(c) && !busy) {
+        actions += `<button type="button" class="btn btn-sm" data-retry-case="${key}" title="在本轮重试该用例">重试</button>`;
       }
       if (c.chat_url && !c.retry_state) {
         if (c.chat_urls && c.chat_urls.length > 1) {
@@ -229,8 +279,10 @@
     }).join('');
     casesBox.innerHTML = head + rows;
     const counts = [`${done}/${list.length} 已结束`];
-    if (retrying || queued) counts.push(`${retrying} 条重试中`, `${queued} 条待重试`);
-    if (limit) counts.push(`重试并发上限 ${limit}`);
+    if (prioritized) counts.push(`${prioritized} 条优先排队`);
+    if (retrying) counts.push(`${retrying} 条重试中`);
+    if (queued) counts.push(`${queued} 条待重试`);
+    if (limit) counts.push(running && activeCount != null ? `全局并发 ${activeCount}/${limit}` : `并发上限 ${limit}`);
     summary.textContent = '· ' + counts.join(' · ');
   }
 
@@ -275,7 +327,7 @@
       hint.textContent = cd.running ? "· 实时刷新中（每 3 秒）" : "";
       if (cd.running) reloadOnFinish = true;
       const finished = !cd.running && ['done','blocked','error','failed','stopped','paused'].includes(cd.status);
-      if (finished && !retryDialog.open && reloadOnFinish) {
+      if (finished && !retryDialog.open && !manualRequests.size && reloadOnFinish) {
         reloadOnFinish = false;
         pollAgain = false;
         location.reload();

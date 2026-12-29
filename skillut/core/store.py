@@ -260,6 +260,26 @@ class Store:
             e[k] = raw if raw is not None else None
         return e
 
+    def delete_execution(self, exec_id):
+        session = self._db.session
+        row = session.get(Execution, exec_id)
+        if row is None:
+            raise LookupError("执行记录不存在")
+        results = row.results_json or []
+        try:
+            count = Execution.query.filter(
+                Execution.id == exec_id,
+                Execution.status.notin_(("pending", "running", "queued")),
+            ).delete(synchronize_session=False)
+            if not count:
+                raise ValueError("任务正在执行或排队，请结束后再删除。")
+            ExecutionLog.query.filter_by(exec_id=exec_id).delete(synchronize_session=False)
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        return results
+
     def list_executions(self, skill_id=None, limit=50):
         q = Execution.query.order_by(Execution.id.desc())
         if skill_id is not None:
