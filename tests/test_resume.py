@@ -23,19 +23,38 @@ class ResumeTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        self._ctx = None
+        self.addCleanup(self._cleanup_app)
         self.open_app()
         path = Path(service.ROOT) / "contracts/etl-clarifying-requirements.yaml"
         self.sid = self.svc.import_skill(None, contract_override=yaml.safe_load(path.read_text()))
         self.rows = self.svc.list_cases(self.sid)
         self.keys = [r["case_key"] for r in self.rows[:4]]
 
+    def _cleanup_app(self):
+        if self._ctx is not None:
+            from skillut.models import db
+            db.session.remove()
+            db.engine.dispose()
+            self._ctx.pop()
+            self._ctx = None
+
     def open_app(self):
-        with patch.object(service, "SKILLS_DIR", str(self.root)):
-            self.store = Store(str(self.root / "test.db"))
-            self.addCleanup(self.store._conn.close)
-            self.svc = service.Service(self.store)
-        app = create_app(self.svc)
-        app.testing = True
+        if self._ctx is not None:
+            from skillut.models import db
+            db.session.remove()
+            db.engine.dispose()
+            self._ctx.pop()
+            self._ctx = None
+        with patch.object(service, "SKILLS_DIR", str(self.root)), \
+                patch.object(service, "build_gitstore", return_value=None):
+            app = create_app(database_uri=f"sqlite:///{self.root / 'test.db'}")
+        app.config.update(TESTING=True, LOGIN_DISABLED=True)
+        self._ctx = app.app_context()
+        self._ctx.push()
+        self.app = app
+        self.svc = app.extensions["svc"]
+        self.store = self.svc.store
         self.client = app.test_client()
         self.jobs = app.extensions["jobs"]
 

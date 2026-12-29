@@ -21,6 +21,24 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import importlib  # noqa: E402
 import skillut.core.service as svcmod  # noqa: E402
 importlib.reload(svcmod)  # 让 RUNTIME_HOME/SKILLS_DIR 读到临时 HOME
+from skillut.web import create_app  # noqa: E402
+
+
+def _new_app():
+    from unittest.mock import patch
+    with patch.object(svcmod, "build_gitstore", return_value=None):
+        app = create_app(database_uri="sqlite:///:memory:")
+    app.config.update(TESTING=True, LOGIN_DISABLED=True)
+    ctx = app.app_context()
+    ctx.push()
+    return app, ctx
+
+
+def _close_app(app, ctx):
+    from skillut.models import db
+    db.session.remove()
+    db.engine.dispose()
+    ctx.pop()
 
 SKILLS = {
     "etl-alpha": ("Alpha 技能", "# Alpha\n\n## inputs\n- a\n"),
@@ -61,36 +79,41 @@ def _build_zip(zip_path):
 
 
 def test_multi_skill_zip(tmp):
-    svc = svcmod.Service()
-    assert svc.gitstore.enabled is False, "测试应在 git 未启用下进行，避免触网"
-    zip_path = os.path.join(tmp, "skill.zip")
-    _build_zip(zip_path)
+    app, ctx = _new_app()
+    svc = app.extensions["svc"]
+    try:
+        zip_path = os.path.join(tmp, "skill.zip")
+        _build_zip(zip_path)
 
-    sids = svc.import_package(zip_path)
-    codes = sorted(s["code"] for s in svc.list_skills())
-    assert len(sids) == 3, f"应导入 3 个技能，实际 {len(sids)}: {codes}"
-    assert codes == sorted(SKILLS.keys()), codes
+        sids = svc.import_package(zip_path)
+        codes = sorted(s["code"] for s in svc.list_skills())
+        assert len(sids) == 3, f"应导入 3 个技能，实际 {len(sids)}: {codes}"
+        assert codes == sorted(SKILLS.keys()), codes
 
-    # 每个技能 package_path 指向解压后的持久目录且存在 SKILL.md
-    for s in svc.list_skills():
-        assert s["package_path"] and os.path.isdir(s["package_path"]), s
-        assert os.path.isfile(os.path.join(s["package_path"], "SKILL.md")), s
+        # 每个技能 package_path 指向解压后的持久目录且存在 SKILL.md
+        for s in svc.list_skills():
+            assert s["package_path"] and os.path.isdir(s["package_path"]), s
+            assert os.path.isfile(os.path.join(s["package_path"], "SKILL.md")), s
 
-    # 幂等重导：再次导入不新增、不报错（走 existing 提前返回分支，此前会 NameError）
-    sids2 = svc.import_package(zip_path)
-    assert len(sids2) == 3
-    assert len(svc.list_skills()) == 3, "重导不应产生重复技能"
-    svc.store._conn.close()
+        # 幂等重导：再次导入不新增、不报错（走 existing 提前返回分支，此前会 NameError）
+        sids2 = svc.import_package(zip_path)
+        assert len(sids2) == 3
+        assert len(svc.list_skills()) == 3, "重导不应产生重复技能"
+    finally:
+        _close_app(app, ctx)
     print("  ✓ multi_skill_zip（导入3个 + 幂等重导无 NameError）")
 
 
 def test_single_skill_dir_still_works(tmp):
-    svc = svcmod.Service()
-    d = _make_skill_dir(os.path.join(tmp, "single"), "etl-solo", "Solo 技能", "# Solo\n")
-    sids = svc.import_package(d)
-    assert len(sids) == 1
-    assert svc.get_skill(code="etl-solo") is not None
-    svc.store._conn.close()
+    app, ctx = _new_app()
+    svc = app.extensions["svc"]
+    try:
+        d = _make_skill_dir(os.path.join(tmp, "single"), "etl-solo", "Solo 技能", "# Solo\n")
+        sids = svc.import_package(d)
+        assert len(sids) == 1
+        assert svc.get_skill(code="etl-solo") is not None
+    finally:
+        _close_app(app, ctx)
     print("  ✓ single_skill_dir（向后兼容单技能目录）")
 
 

@@ -8,7 +8,7 @@ import yaml
 
 from skillut import parser
 from skillut.core import service
-from skillut.core.store import Store
+from skillut.web import create_app
 
 
 class SkillVersionTest(unittest.TestCase):
@@ -32,8 +32,14 @@ class SkillVersionTest(unittest.TestCase):
         self.assertEqual(parser.resolve_version("sample", None, "legacy"), "legacy")
 
     def test_live_version_and_report_snapshot(self):
-        with patch.object(service, "SKILLS_DIR", str(self.root)):
-            svc = service.Service(Store(str(self.root / "test.db")))
+        with patch.object(service, "SKILLS_DIR", str(self.root)), \
+                patch.object(service, "build_gitstore", return_value=None):
+            app = create_app(database_uri="sqlite:///:memory:")
+        app.config.update(TESTING=True, LOGIN_DISABLED=True)
+        ctx = app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
+        svc = app.extensions["svc"]
         code = "etl-clarifying-requirements"
         contract = yaml.safe_load((Path(service.ROOT) / "contracts" / f"{code}.yaml").read_text())
         contract["skill_version"] = "old"

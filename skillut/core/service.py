@@ -81,13 +81,13 @@ class Service:
         except Exception as e:
             return {"status": "error", "error": str(e)}
 
-    def _git_publish(self, fn, *args, **kwargs):
-        """终态写路径：调用 gitstore.publish_*，任何异常都吞掉并降级，绝不影响主业务。"""
+    def _git_publish(self, method, *args, **kwargs):
+        """终态写路径：调用 gitstore 的 publish_* 方法（按名惰性解析），任何异常都吞掉并降级。"""
         gs = self.gitstore
         if not gs or not gs.enabled:
             return None
         try:
-            return fn(*args, **kwargs)
+            return getattr(gs, method)(*args, **kwargs)
         except Exception:
             return None
 
@@ -129,12 +129,12 @@ class Service:
             if existing:
                 # sync_cases 会删除并重建所有行，重导不应改变用例 ID 或恢复已移除的用例。
                 sid = self.store.upsert_skill(contract, package_path=path)
-                self._git_publish(self.gitstore.publish_skill, self.store, sid,
+                self._git_publish("publish_skill", self.store, sid,
                                   package_src=path if path and os.path.exists(path) else None)
                 return sid
         sid = self.store.upsert_skill(contract, package_path=path)
         self.sync_cases(sid)
-        self._git_publish(self.gitstore.publish_skill, self.store, sid,
+        self._git_publish("publish_skill", self.store, sid,
                           package_src=path if path and os.path.exists(path) else None)
         return sid
 
@@ -226,14 +226,14 @@ class Service:
         code = skill["code"] if skill else None
         self.store.delete_skill(skill_id)
         if code:
-            self._git_publish(self.gitstore.publish_delete_skill, self.store, code)
+            self._git_publish("publish_delete_skill", self.store, code)
 
     def update_contract(self, skill_id, contract):
         skill = self.store.get_skill(skill_id)
         self.store.upsert_skill(contract, package_path=skill.get("package_path"))
         self.sync_cases(skill_id)
         pkg = skill.get("package_path")
-        self._git_publish(self.gitstore.publish_skill, self.store, skill_id,
+        self._git_publish("publish_skill", self.store, skill_id,
                           package_src=pkg if pkg and os.path.exists(pkg) else None)
 
     # ---------------- cases ----------------
@@ -273,14 +273,14 @@ class Service:
         c = self.store.get_case(case_id)
         self.store.update_case(case_id, fields)
         if c and c.get("skill_id"):
-            self._git_publish(self.gitstore.publish_cases, self.store, c["skill_id"])
+            self._git_publish("publish_cases", self.store, c["skill_id"])
 
     def delete_case(self, case_id):
         c = self.store.get_case(case_id)
         skill_id = c.get("skill_id") if c else None
         self.store.delete_case(case_id)
         if skill_id:
-            self._git_publish(self.gitstore.publish_cases, self.store, skill_id)
+            self._git_publish("publish_cases", self.store, skill_id)
 
     def delete_cases(self, skill_id, case_ids):
         return self.store.delete_cases(skill_id, case_ids)
@@ -293,7 +293,7 @@ class Service:
             c.setdefault("sources", ["A"])
             c["origin"] = origin
             ids.append(self.store.add_case(skill_id, c))
-        self._git_publish(self.gitstore.publish_cases, self.store, skill_id)
+        self._git_publish("publish_cases", self.store, skill_id)
         return ids
 
     # ---------------- winnexo 环境配置 ----------------
@@ -491,7 +491,10 @@ class Service:
             completed = previous["results"] or []
             keys = [c["case_id"] for c in override]
             active, session_id = resume_chat
-            if (not session_id or keys != json.loads(previous["case_filter_json"] or "[]")
+            stored_keys = previous["case_filter_json"] or []
+            if isinstance(stored_keys, str):
+                stored_keys = json.loads(stored_keys)
+            if (not session_id or keys != stored_keys
                     or len(completed) >= len(keys) or keys[len(completed)] != active
                     or any(not c.get("verdict") for c in completed)
                     or keys[:len(completed)] != [c["case_id"] for c in completed]
@@ -586,7 +589,7 @@ class Service:
         return exec_id
 
     def publish_execution(self, exec_id):
-        self._git_publish(self.gitstore.publish_execution, self.store, exec_id)
+        self._git_publish("publish_execution", self.store, exec_id)
 
     def _save_results(self, exec_id, code, entry, meta, out, mode, target, retry_batch):
         with open(REPORT_TEMPLATE, encoding="utf-8") as f:

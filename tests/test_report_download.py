@@ -9,10 +9,15 @@ from skillut.web import create_app
 
 class ReportDownloadTest(unittest.TestCase):
     def setUp(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(service, "SKILLS_DIR", tmp):
-            self.store = Store(":memory:")
-            self.client = create_app(service.Service(self.store)).test_client()
-        self.addCleanup(self.store._conn.close)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(service, "SKILLS_DIR", tmp), \
+                patch.object(service, "build_gitstore", return_value=None):
+            app = create_app(database_uri="sqlite:///:memory:")
+        app.config.update(TESTING=True, LOGIN_DISABLED=True)
+        ctx = app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
+        self.store = app.extensions["svc"].store
+        self.client = app.test_client()
         sid = self.store.upsert_skill({"skill_code": "sample"})
         self.eid = self.store.create_execution(sid, "execute", False, [])
         self.path = f"/executions/{self.eid}/report"
