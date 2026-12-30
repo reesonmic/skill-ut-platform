@@ -13,8 +13,34 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from flask import Flask  # noqa: E402
+
 from skillut.core.gitstore import GitStore, _auth_url, _safe  # noqa: E402
 from skillut.core.store import Store  # noqa: E402
+from skillut.models import db as _db  # noqa: E402
+
+_CTXS = []
+
+
+def _new_store(db_file):
+    """按 sqlite 文件建独立 Flask app 上下文并返回 Store（适配 SQLAlchemy 版）。"""
+    app = Flask("gitstore-test")
+    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + db_file.replace("\\", "/")
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    _db.init_app(app)
+    ctx = app.app_context()
+    ctx.push()
+    _db.create_all()
+    _CTXS.append((app, ctx))
+    return Store(_db)
+
+
+def _close_stores():
+    while _CTXS:
+        app, ctx = _CTXS.pop()
+        _db.session.remove()
+        _db.engine.dispose()
+        ctx.pop()
 
 CONTRACT = {
     "skill_code": "demo-skill", "skill_name": "演示技能", "skill_version": "1.0.0",
@@ -42,7 +68,7 @@ def _show(bare, rel, branch="main"):
 
 
 def _seed_store(db_path):
-    st = Store(db_path)
+    st = _new_store(db_path)
     sid = st.upsert_skill(CONTRACT)
     st.replace_cases(sid, CASES)
     eid = st.create_execution(sid, "execute", False, None)
@@ -79,7 +105,7 @@ def test_roundtrip_and_materialize(tmp):
 
     # 换机：全新 workdir + 全新空 DB → pull + materialize 应完整重建
     wd2 = os.path.join(tmp, "wd2")
-    st2 = Store(os.path.join(tmp, "db2.sqlite"))
+    st2 = _new_store(os.path.join(tmp, "db2.sqlite"))
     assert st2.list_skills() == []
     gs2 = GitStore(repo_url=bare, workdir=wd2, branch="main", enabled=True)
     gs2.ensure_repo()
@@ -173,6 +199,7 @@ def main():
         test_roundtrip_and_materialize(tmp)
         test_rebase_conflict_takes_local(tmp)
         test_push_failure_degrades(tmp)
+    _close_stores()
     test_token_not_leaked()
     test_safe_naming()
     print("全部通过 ✓")

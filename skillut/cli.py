@@ -164,18 +164,19 @@ def cmd_user(args):
 def cmd_migrate(args):
     from skillut.core import Service
     import glob
-    svc = Service()
-    n = 0
-    for p in sorted(glob.glob(os.path.join(ROOT, "contracts", "*.yaml"))):
-        if p.endswith(".draft.yaml"):
-            continue
-        c = yaml.safe_load(open(p, encoding="utf-8"))
-        pkg = os.path.join(ROOT, "skills", c.get("skill_code", ""))
-        svc.import_skill(pkg if os.path.isdir(pkg) else None, contract_override=c)
-        n += 1
-    print(f"已迁移 {n} 份契约到 DB（{svc.store.db_path}）")
-    for s in svc.list_skills():
-        print(f"  {s['code']:36s} 用例 {len(svc.list_cases(s['id']))}")
+    with _cli_app().app_context():
+        svc = Service()
+        n = 0
+        for p in sorted(glob.glob(os.path.join(ROOT, "contracts", "*.yaml"))):
+            if p.endswith(".draft.yaml"):
+                continue
+            c = yaml.safe_load(open(p, encoding="utf-8"))
+            pkg = os.path.join(ROOT, "skills", c.get("skill_code", ""))
+            svc.import_skill(pkg if os.path.isdir(pkg) else None, contract_override=c)
+            n += 1
+        print(f"已迁移 {n} 份契约到 DB")
+        for s in svc.list_skills():
+            print(f"  {s['code']:36s} 用例 {len(svc.list_cases(s['id']))}")
 
 
 def cmd_skills(args):
@@ -191,16 +192,17 @@ def cmd_skills(args):
             print(f"已删除 skill_id={args.id}")
         return
     from skillut.core import Service
-    svc = Service()
-    if args.action == "list":
-        for s in svc.list_skills():
-            print(f"{s['id']:3d} {s['code']:36s} {s['class']} {s['name']}")
-    elif args.action == "import":
-        sid = svc.import_skill(args.path)
-        print(f"导入 skill_id={sid}")
-    elif args.action == "delete":
-        svc.delete_skill(args.id)
-        print(f"已删除 skill_id={args.id}")
+    with _cli_app().app_context():
+        svc = Service()
+        if args.action == "list":
+            for s in svc.list_skills():
+                print(f"{s['id']:3d} {s['code']:36s} {s['class']} {s['name']}")
+        elif args.action == "import":
+            sid = svc.import_skill(args.path)
+            print(f"导入 skill_id={sid}")
+        elif args.action == "delete":
+            svc.delete_skill(args.id)
+            print(f"已删除 skill_id={args.id}")
 
 
 def cmd_cases(args):
@@ -220,19 +222,20 @@ def cmd_cases(args):
             print(f"已删除用例 {args.id}")
         return
     from skillut.core import Service
-    svc = Service()
-    if args.action == "list":
-        for c in svc.list_cases(args.skill):
-            print(f"{c['id']:3d} {c['case_key']:10s} {c['level']} {c['origin']:7s} {c['name']}")
-    elif args.action == "upload":
-        data = json.load(open(args.file, encoding="utf-8"))
-        if isinstance(data, dict):
-            data = data.get("cases", [data])
-        ids = svc.upload_cases(args.skill, data, origin=args.origin)
-        print(f"导入 {len(ids)} 条用例")
-    elif args.action == "delete":
-        svc.delete_case(args.id)
-        print(f"已删除用例 {args.id}")
+    with _cli_app().app_context():
+        svc = Service()
+        if args.action == "list":
+            for c in svc.list_cases(args.skill):
+                print(f"{c['id']:3d} {c['case_key']:10s} {c['level']} {c['origin']:7s} {c['name']}")
+        elif args.action == "upload":
+            data = json.load(open(args.file, encoding="utf-8"))
+            if isinstance(data, dict):
+                data = data.get("cases", [data])
+            ids = svc.upload_cases(args.skill, data, origin=args.origin)
+            print(f"导入 {len(ids)} 条用例")
+        elif args.action == "delete":
+            svc.delete_case(args.id)
+            print(f"已删除用例 {args.id}")
 
 
 def cmd_executions(args):
@@ -252,21 +255,22 @@ def cmd_executions(args):
             print(f"报告已写出: {out}")
         return
     from skillut.core import Service
-    svc = Service()
-    if args.action == "list":
-        for e in svc.list_executions(args.skill):
-            print(f"{e['id']:3d} skill={e['skill_id']} {e['status']:8s} {e['mode']} tok={e['token_total']} {e['started_at']}")
-    elif args.action == "show":
-        e = svc.get_execution(args.id)
-        print(json.dumps({k: e[k] for k in ("id", "status", "mode", "metrics", "gates", "error")}, ensure_ascii=False, indent=2))
-    elif args.action == "report":
-        html = svc.get_report_html(args.id)
-        if html:
-            out = args.out or f"execution_{args.id}_report.html"
-            open(out, "w", encoding="utf-8").write(html)
-            print(f"报告已写出: {out}")
-        else:
-            print("无报告")
+    with _cli_app().app_context():
+        svc = Service()
+        if args.action == "list":
+            for e in svc.list_executions(args.skill):
+                print(f"{e['id']:3d} skill={e['skill_id']} {e['status']:8s} {e['mode']} tok={e['token_total']} {e['started_at']}")
+        elif args.action == "show":
+            e = svc.get_execution(args.id)
+            print(json.dumps({k: e[k] for k in ("id", "status", "mode", "metrics", "gates", "error")}, ensure_ascii=False, indent=2))
+        elif args.action == "report":
+            html = svc.get_report_html(args.id)
+            if html:
+                out = args.out or f"execution_{args.id}_report.html"
+                open(out, "w", encoding="utf-8").write(html)
+                print(f"报告已写出: {out}")
+            else:
+                print("无报告")
 
 
 def cmd_exec(args):
@@ -309,7 +313,11 @@ def cmd_exec(args):
 def cmd_gitstore(args):
     """运行态 Git 化存储运维：status/config/pull/push/bootstrap（本地 Service）。"""
     from skillut.core import Service
-    svc = Service()
+    with _cli_app().app_context():
+        _gitstore_action(args, Service())
+
+
+def _gitstore_action(args, svc):
     a = args.action
     if a == "status":
         cfg = svc.get_git_config()

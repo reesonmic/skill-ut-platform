@@ -28,13 +28,14 @@ def create_app(service=None, *, database_uri=None):
         "DATABASE_URL", "postgresql://skillut:skillut@localhost:5432/skillut")
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
+    db_uri = app.config["SQLALCHEMY_DATABASE_URI"]
+    if db_uri.startswith("sqlite:///") and ":memory:" not in db_uri:
+        db_dir = os.path.dirname(db_uri[len("sqlite:///"):])
+        if db_dir:
+            os.makedirs(db_dir, exist_ok=True)
+
     db.init_app(app)
     login_manager.init_app(app)
-
-    svc = service or Service(db)
-    jobs = JobManager(svc, app.app_context)
-    app.extensions["svc"] = svc
-    app.extensions["jobs"] = jobs
 
     app.register_blueprint(auth_bp)
     from .api import bp as api_bp
@@ -43,12 +44,16 @@ def create_app(service=None, *, database_uri=None):
 
     with app.app_context():
         db.create_all()
+        svc = service or Service(db)
+        jobs = JobManager(svc, app.app_context)
+        app.extensions["svc"] = svc
+        app.extensions["jobs"] = jobs
         jobs.set_retry_limit(svc.store.get_setting("retry_limit", jobs.retry_limit))
-    # 启动读路径：若启用 Git 化存储，先拉取产物仓库并物化到本地 DB（缓存重建）；未启用/失败均降级
-    try:
-        app.extensions["git_startup"] = svc.git_sync_startup()
-    except Exception as e:
-        app.extensions["git_startup"] = {"status": "error", "error": str(e)}
+        # 启动读路径：若启用 Git 化存储，先拉取产物仓库并物化到本地 DB（缓存重建）；未启用/失败均降级
+        try:
+            app.extensions["git_startup"] = svc.git_sync_startup()
+        except Exception as e:
+            app.extensions["git_startup"] = {"status": "error", "error": str(e)}
 
     _STATUS_LABEL = {"paused": "已暂停", "stopped": "已停止", "done": "完成", "blocked": "阻塞", "error": "错误", "failed": "失败",
                      "running": "运行中", "pending": "等待"}

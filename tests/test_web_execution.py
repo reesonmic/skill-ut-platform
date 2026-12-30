@@ -24,6 +24,14 @@ class WebExecutionTest(unittest.TestCase):
             gitstore.return_value.enabled = False
             self.app = create_app(database_uri=f'sqlite:///{root}/test.db')
         self.app.config.update(TESTING=True, LOGIN_DISABLED=True)
+
+        def dispose():
+            from skillut.models import db
+            with self.app.app_context():
+                db.session.remove()
+                db.engine.dispose()
+        self.addCleanup(dispose)
+
         self.client = self.app.test_client()
         self.jobs = self.app.extensions['jobs']
         self.store = self.jobs.service.store

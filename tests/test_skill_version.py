@@ -10,7 +10,7 @@ import yaml
 from skillut import parser
 from skillut.core import service
 from skillut.models import Skill
-from skillut.web.app import create_app
+from skillut.web import create_app
 
 
 class SkillVersionTest(unittest.TestCase):
@@ -20,8 +20,7 @@ class SkillVersionTest(unittest.TestCase):
         self.root = Path(tmp.name)
 
     def open_service(self):
-        with patch.object(service, "SKILLS_DIR", str(self.root)), patch.object(service, "build_gitstore") as git:
-            git.return_value.enabled = False
+        with patch.object(service, "SKILLS_DIR", str(self.root)), patch.object(service, "build_gitstore", return_value=None):
             app = create_app(database_uri=f"sqlite:///{self.root}/test.db")
         app.config.update(TESTING=True, LOGIN_DISABLED=True)
         self.client = app.test_client()

@@ -66,6 +66,7 @@ class Execution(db.Model):
     mode = db.Column(db.String(16))
     allow_write = db.Column(db.Boolean, default=False)
     case_filter_json = db.Column(JSON_TYPE)
+    checkpoint_json = db.Column(JSON_TYPE)
     started_at = db.Column(db.DateTime)
     finished_at = db.Column(db.DateTime)
     results_json = db.Column(JSON_TYPE)

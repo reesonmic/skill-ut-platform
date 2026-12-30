@@ -18,12 +18,26 @@ class StopTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        with patch.object(service, "SKILLS_DIR", tmp.name):
-            self.svc = service.Service(Store(str(Path(tmp.name) / "test.db")))
-        app = create_app(self.svc)
-        app.testing = True
+        with patch.object(service, "SKILLS_DIR", tmp.name), \
+                patch.object(service, "build_gitstore", return_value=None):
+            app = create_app(database_uri=f"sqlite:///{Path(tmp.name) / 'test.db'}")
+        app.config.update(TESTING=True, LOGIN_DISABLED=True)
+        ctx = app.app_context()
+        ctx.push()
+        self.addCleanup(ctx.pop)
+        self.app = app
+
+        def dispose():
+            from skillut.models import db
+            db.session.remove()
+            db.engine.dispose()
+        self.addCleanup(dispose)
+
+        self.svc = app.extensions["svc"]
         self.client = app.test_client()
         self.jobs = app.extensions["jobs"]
+        # 本组按提交顺序检查中断时尚未启动的用例，使用串行调度。
+        self.jobs.set_retry_limit(1)
         path = Path(service.ROOT) / "contracts/etl-clarifying-requirements.yaml"
         self.sid = self.svc.import_skill(None, contract_override=yaml.safe_load(path.read_text()))
         self.entered = threading.Event()
@@ -103,7 +117,7 @@ class StopTest(unittest.TestCase):
     def test_second_app_does_not_interrupt_live_execution(self):
         eid = self.svc.store.create_execution(self.sid, "execute", False, [])
         self.svc.store.update_execution(eid, status="running")
-        create_app(self.svc)
+        create_app(self.svc, database_uri="sqlite:///:memory:")
         self.assertEqual(self.svc.get_execution(eid)["status"], "running")
 
     def test_live_thread_overrides_stale_failure(self):
@@ -112,7 +126,7 @@ class StopTest(unittest.TestCase):
         with patch.object(self.jobs, "is_running", return_value=True):
             page = self.client.get(f"/executions/{eid}").get_data(as_text=True)
             self.assertNotIn("服务重启中断", page)
-            self.assertIn("timer = setInterval", page)
+            self.assertIn("setTimeout(refresh", page)
 
     def test_stop_after_chat_handoff(self):
         keys = [row["case_key"] for row in self.svc.list_cases(self.sid)

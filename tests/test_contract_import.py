@@ -12,12 +12,13 @@ class ContractImportTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        with patch.object(service, 'SKILLS_DIR', str(self.root)), patch.object(service, 'build_gitstore') as git:
-            git.return_value.enabled = False
+        with patch.object(service, 'SKILLS_DIR', str(self.root)), \
+                patch.object(service, 'build_gitstore', return_value=None):
             app = create_app(database_uri='sqlite:///:memory:')
-        context = app.app_context()
-        context.push()
-        self.addCleanup(context.pop)
+        app.config.update(TESTING=True, LOGIN_DISABLED=True)
+        self.ctx = app.app_context()
+        self.ctx.push()
+        self.addCleanup(self.ctx.pop)
         self.svc = app.extensions['svc']
 
     def package(self, code, version='1'):

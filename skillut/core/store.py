@@ -15,10 +15,24 @@ from datetime import datetime, timezone
 from sqlalchemy import text as sa_text
 
 from skillut.models import db, Skill, TestCase, Execution, ExecutionLog, Setting
+from ..parser import resolve_version
 
 
 def _now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def _parse_dt(value):
+    """字符串时间 → datetime（PG DateTime 列需要 datetime 对象）；已是 datetime 原样返回。"""
+    if isinstance(value, datetime) or value is None:
+        return value
+    if isinstance(value, str) and value.strip():
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(value, fmt)
+            except ValueError:
+                continue
+    return None
 
 
 def _model_to_dict(instance):
@@ -93,8 +107,19 @@ class Store:
         self._db.session.commit()
         return sk.id
 
+    @staticmethod
+    def _refresh_version(row):
+        version = resolve_version(row["code"], row["package_path"], row["version"])
+        if version != row["version"]:
+            row["version"] = version
+            contract = json.loads(row["contract_json"]) if isinstance(row["contract_json"], str) else row["contract_json"]
+            contract["skill_version"] = version
+            row["contract_json"] = json.dumps(contract, ensure_ascii=False)
+        return row
+
     def list_skills(self):
-        return [_model_to_dict(s) for s in Skill.query.order_by(Skill.code).all()]
+        return [self._refresh_version(_model_to_dict(s))
+                for s in Skill.query.order_by(Skill.code).all()]
 
     def get_skill(self, skill_id=None, code=None):
         if skill_id is not None:
@@ -103,8 +128,8 @@ class Store:
             sk = Skill.query.filter_by(code=code).first()
         if not sk:
             return None
-        out = _model_to_dict(sk)
-        out["contract"] = json.loads(sk.contract_json) if isinstance(sk.contract_json, str) else sk.contract_json
+        out = self._refresh_version(_model_to_dict(sk))
+        out["contract"] = json.loads(out["contract_json"]) if isinstance(out["contract_json"], str) else out["contract_json"]
         return out
 
     def delete_skill(self, skill_id):
@@ -214,16 +239,20 @@ class Store:
         return ex.id
 
     def update_execution(self, exec_id, **fields):
-        ex = Execution.query.get(exec_id)
+        ex = self._db.session.get(Execution, exec_id)
         if not ex:
             return
         for k, v in fields.items():
             if k == "results":
-                setattr(ex, "results_json", v)
+                ex.results_json = v
             elif k == "metrics":
                 ex.metrics_json = v
             elif k == "gates":
                 ex.gates_json = v
+            elif k == "checkpoint":
+                ex.checkpoint_json = v
+            elif k in ("started_at", "finished_at"):
+                setattr(ex, k, _parse_dt(v))
             else:
                 setattr(ex, k, v)
         self._db.session.commit()
@@ -258,6 +287,7 @@ class Store:
         for k in ("results", "metrics", "gates"):
             raw = getattr(ex, f"{k}_json", None)
             e[k] = raw if raw is not None else None
+        e["checkpoint"] = ex.checkpoint_json
         return e
 
     def delete_execution(self, exec_id):
@@ -280,6 +310,18 @@ class Store:
             raise
         return results
 
+    def claim_resume(self, execution):
+        """乐观锁：仅当状态与完成时间未变时把执行重置为 pending，防并发重复恢复。"""
+        ex = self._db.session.get(Execution, execution["id"])
+        current = _model_to_dict(ex) if ex else None
+        if (not current or current["status"] != execution["status"]
+                or current["finished_at"] != execution["finished_at"]):
+            raise ValueError("执行状态已变化，请刷新页面。")
+        ex.status = "pending"
+        ex.finished_at = None
+        ex.error = None
+        self._db.session.commit()
+
     def list_executions(self, skill_id=None, limit=50):
         q = Execution.query.order_by(Execution.id.desc())
         if skill_id is not None:
@@ -299,7 +341,10 @@ class Store:
             rj = os.path.join(d, "results.json")
             if os.path.isfile(rj):
                 with open(rj, encoding="utf-8") as f:
-                    results_json = f.read()
+                    try:
+                        results_json = json.load(f)  # JSON 列需对象，不是字符串
+                    except ValueError:
+                        results_json = None
             rp = os.path.join(d, "report.html")
             if os.path.isfile(rp):
                 with open(rp, encoding="utf-8") as f:
@@ -316,7 +361,8 @@ class Store:
             skill_id=skill_id, status=meta.get("status"), mode=meta.get("mode"),
             allow_write=bool(meta.get("allow_write")),
             case_filter_json=cf,
-            started_at=meta.get("started_at"), finished_at=meta.get("finished_at"),
+            started_at=_parse_dt(meta.get("started_at")),
+            finished_at=_parse_dt(meta.get("finished_at")),
             results_json=results_json, report_html=report_html,
             metrics_json=metrics, gates_json=gates,
             token_total=meta.get("token_total"), duration_total=meta.get("duration_total"),
