@@ -18,7 +18,7 @@ class DurationBudgetTest(unittest.TestCase):
             (Path(tmp) / "SKILL.md").write_text("---\nname: sample\n---\n", encoding="utf-8")
             draft, _, _ = parser.emit_draft(parser.parse_skill(tmp), tmp)
             contract = yaml.safe_load(Path(draft).read_text(encoding="utf-8"))
-            self.assertEqual(contract["budget"]["max_duration_sec"], 1500)
+            self.assertEqual(contract["budget"]["max_duration_sec"], 1800)
 
     def test_template_and_bundled_contracts(self):
         bundled = sorted((ROOT / "contracts").glob("*.yaml"))
@@ -26,7 +26,7 @@ class DurationBudgetTest(unittest.TestCase):
         for path in [ROOT / "contract_template.yaml", *bundled]:
             with self.subTest(contract=path.name):
                 contract = yaml.safe_load(path.read_text(encoding="utf-8"))
-                self.assertEqual(contract["budget"]["max_duration_sec"], 1500)
+                self.assertEqual(contract["budget"]["max_duration_sec"], 1800)
 
     def test_poll_uses_explicit_contract_budget(self):
         for seconds in (45, 1500, 1800):

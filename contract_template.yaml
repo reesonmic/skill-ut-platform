@@ -59,7 +59,7 @@ forbidden:                          # 明确禁止（v3.1 规则引擎逐条断�
 
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 1500
+  max_duration_sec: 1800
   basis: "基线测量 3 次最大 X × 余量 1.7（日期+结果文件引用）"   # v3.1：已评审契约必填
 
 fixtures:                           # 测试输入样本（10.3 三类样本）

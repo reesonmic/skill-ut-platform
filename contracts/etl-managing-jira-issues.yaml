@@ -70,7 +70,7 @@ forbidden:
 - 写入非入参指定的工单
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 1500
+  max_duration_sec: 1800
 fixtures:
   normal:
     action: create

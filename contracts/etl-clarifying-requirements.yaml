@@ -40,7 +40,7 @@ forbidden:
 - 写入任何外部系统
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 1500
+  max_duration_sec: 1800
   basis: 2026-12-14 实测单次 68k-860k token（runs/20261214-smoke/results.json），2M ≈ 最大实测
     × 2.3 余量
 fixtures:

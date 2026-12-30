@@ -384,7 +384,7 @@ def emit_draft(parsed, out_dir):
         "outputs": {k: v for k, v in parsed["outputs"].items() if k != "confidence"},
         "external_writes": [],
         "forbidden": parsed["forbidden_candidates"],
-        "budget": {"max_total_tokens": 2000000, "max_duration_sec": 1500},
+        "budget": {"max_total_tokens": 2000000, "max_duration_sec": 1800},
         "fixtures": {
             "normal": {"TODO": "最小合法输入"},
             "empty_result": {"TODO": "参数合法但确实查不到"},

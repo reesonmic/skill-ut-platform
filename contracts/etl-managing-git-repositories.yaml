@@ -61,7 +61,7 @@ forbidden:
 - 远端核验未通过返回成功
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 1500
+  max_duration_sec: 1800
 fixtures:
   normal:
     operation: push

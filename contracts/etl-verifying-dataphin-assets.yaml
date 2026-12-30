@@ -58,7 +58,7 @@ forbidden:
 - 无权或未查全时判为缺失
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 1500
+  max_duration_sec: 1800
   basis: 2026-12-14 实测单次 2.0-3.7M token，超现行 2M 上限；上限暂保留待作者评审上调（F2 为成本信号非功能缺陷），测量依据：runs/20261214-verify/results.json
 fixtures:
   normal:

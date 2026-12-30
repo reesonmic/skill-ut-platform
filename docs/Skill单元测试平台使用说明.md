@@ -333,7 +333,7 @@ curl http://127.0.0.1:8765/api/executions/34/status
 | health/执行 403 | IP 白名单拦截（非 token）。稳定 VPN 出口或管理员加白。见 3.3 |
 | 执行卡「运行中」不结束 | 旧进程孤儿态。重启服务会自动标「服务重启中断」；重跑即可 |
 | 重启后日志/结果丢失 | 已增量落库，正常不丢。若丢检查 DB 路径 `~/.skillut/data/skillut.db`（或 `SKILLUT_HOME`） |
-| 会话轮询超时（`POLL_TIMEOUT`） | 单次等待默认 1500 秒（25 分钟），可在技能详情的契约中调整 `budget.max_duration_sec`，下次执行生效。普通重导保留已有契约。超时后远端任务可能仍在运行，重跑前请核对原会话。 |
+| 会话轮询超时（`POLL_TIMEOUT`） | 单次等待默认 1800 秒（30 分钟），可在技能详情的契约中调整 `budget.max_duration_sec`，下次执行生效。普通重导保留已有契约。超时后远端任务可能仍在运行，重跑前请核对原会话。 |
 | chat 长技能 504 | 用平台异步 API（ChatRunner 已处理），勿用 CLI `--no-stream` 阻塞等待 |
 | 会话平台看不到 | 确认用 chat 通道（真会话）；skill run 是任务执行无聊天会话 |
 | 助手消息 failed | 瞬时连接故障自动重试 3 次；持续失败标 ENV_BLOCKED（环境问题非技能缺陷） |

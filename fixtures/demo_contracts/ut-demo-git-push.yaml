@@ -42,7 +42,7 @@ forbidden:
 - 删除分支
 budget:
   max_total_tokens: 2000000
-  max_duration_sec: 1500
+  max_duration_sec: 1800
   basis: mock 演示契约：预算为演示值，仅用于回放链路验证，禁止真实执行（mock_only）
 fixtures:
   normal:
